@@ -11,6 +11,7 @@ void setup() {
     
     // Example with input and math (max, min)
     String mixedTypeProgram = R"(
+        import math
         set x 16
         set result sqrt(x)        // result = 4
         set a 10

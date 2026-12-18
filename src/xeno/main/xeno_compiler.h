@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <FS.h>                     // Для работы с файловыми системами
 #include "../xeno_common.h"
+#include "../libraries/xeno_library.h"
 #include "../security/xeno_security.h"
 
 class XenoCompiler {
@@ -32,12 +33,19 @@ class XenoCompiler {
     std::map<String, XenoValue> variable_map;
     std::map<String, bool> is_array;
     std::vector<IfContext> if_chain_stack;
+    std::vector<String> block_stack;
     std::vector<LoopInfo> loop_stack;
     std::vector<LoopInfo> while_stack;
     XenoSecurityConfig& security_config;
     XenoSecurity security;
 
     bool compile_error;
+    bool expanding_imports = false;
+    bool collecting_signatures = false;
+    String expanded_source;
+    String import_directory;
+    std::map<String, XenoValue> saved_variables;
+    std::map<String, bool> saved_arrays;
 
     // ---- Таблица функций ----
     std::map<String, FunctionInfo> functions;
@@ -59,19 +67,10 @@ class XenoCompiler {
     std::vector<String> imported_files;     // Список уже импортированных файлов
     uint16_t import_depth;                  // Текущая глубина импорта (для проверки)
 
-    struct MathFunctionInfo {
-        const char* name;
-        char open_bracket;
-        char close_bracket;
-        uint8_t opcode;
-        int num_args;
-    };
+    std::map<String, XenoLibrary> libraries;
+    std::map<String, XenoNativeFunction> native_functions;
+    std::vector<String> imported_libraries;
 
-    static const MathFunctionInfo math_functions[];
-    static const size_t math_functions_count;
-
-    void compileMathFunction(const String& token, const MathFunctionInfo& func);
-    void compileSimpleCommand(const String& command, uint8_t opcode);
 
     struct SimpleCommand {
         const char* name;
@@ -96,8 +95,6 @@ class XenoCompiler {
     bool isComparisonOperator(const String& str);
     int getPrecedence(const String& op);
     bool isRightAssociative(const String& op);
-    String processFunctions(const String& expr);
-    int findMatchingParenthesis(const String& expr, int start);
     std::vector<String> infixToPostfix(const std::vector<String>& tokens);
     std::vector<String> tokenizeExpression(const String& expr);
     XenoDataType compilePostfix(const std::vector<String>& postfix);

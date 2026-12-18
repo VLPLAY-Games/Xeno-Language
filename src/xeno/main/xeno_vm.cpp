@@ -41,18 +41,11 @@ void XenoVM::initializeDispatchTable() {
     dispatch_table[OP_DIV] = &XenoVM::handleBINARY_OP;
     dispatch_table[OP_MOD] = &XenoVM::handleBINARY_OP;
     dispatch_table[OP_POW] = &XenoVM::handleBINARY_OP;
-    dispatch_table[OP_MAX] = &XenoVM::handleBINARY_OP;
-    dispatch_table[OP_MIN] = &XenoVM::handleBINARY_OP;
     dispatch_table[OP_JUMP] = &XenoVM::handleJUMP;
     dispatch_table[OP_JUMP_IF] = &XenoVM::handleJUMP_IF;
     dispatch_table[OP_PRINT_NUM] = &XenoVM::handlePRINT_NUM;
     dispatch_table[OP_STORE] = &XenoVM::handleSTORE;
     dispatch_table[OP_LOAD] = &XenoVM::handleLOAD;
-    dispatch_table[OP_ABS] = &XenoVM::handleUNARY_MATH;
-    dispatch_table[OP_SQRT] = &XenoVM::handleUNARY_MATH;
-    dispatch_table[OP_SIN] = &XenoVM::handleUNARY_MATH;
-    dispatch_table[OP_COS] = &XenoVM::handleUNARY_MATH;
-    dispatch_table[OP_TAN] = &XenoVM::handleUNARY_MATH;
     dispatch_table[OP_INPUT] = &XenoVM::handleINPUT;
     dispatch_table[OP_EQ] = &XenoVM::handleEQ;
     dispatch_table[OP_NEQ] = &XenoVM::handleNEQ;
@@ -80,6 +73,7 @@ void XenoVM::initializeDispatchTable() {
     dispatch_table[OP_CONVERT_TO_FLOAT] = &XenoVM::handleCONVERT_TO_FLOAT;
 
     // Функции
+    dispatch_table[OP_NATIVE_CALL] = &XenoVM::handleNATIVE_CALL;
     dispatch_table[OP_CALL] = &XenoVM::handleCALL;
     dispatch_table[OP_RETURN] = &XenoVM::handleRETURN;
 }
@@ -108,7 +102,10 @@ void XenoVM::resetState() {
     program_counter = 0;
     stack_pointer = 0;
     running = false;
+    runtime_error = false;
     instruction_count = 0;
+    program.clear();
+    string_table.clear();
     iteration_count = 0;
     max_instructions = security_config.getCurrentMaxInstructions();
     variables.clear();
@@ -151,8 +148,9 @@ float XenoVM::toFloat(const XenoValue& v) {
 
 bool XenoVM::Push(const XenoValue& value) {
     if (stack_pointer >= max_stack_size) {
-        Serial.println("CRITICAL ERROR: Stack overflow - terminating execution");
+        runtime_error = true;
         running = false;
+        Serial.println("CRITICAL ERROR: Stack overflow - terminating execution");
         return false;
     }
     stack[stack_pointer++] = value;
@@ -160,9 +158,10 @@ bool XenoVM::Push(const XenoValue& value) {
 }
 
 bool XenoVM::Pop(XenoValue& value) {
-    if (stack_pointer == 0) {
-        Serial.println("CRITICAL ERROR: Stack underflow - terminating execution");
+    if (stack_pointer <= (call_stack.empty() ? 0 : call_stack.back().stack_base)) {
+        runtime_error = true;
         running = false;
+        Serial.println("CRITICAL ERROR: Stack underflow - terminating execution");
         return false;
     }
     value = stack[--stack_pointer];
@@ -170,9 +169,10 @@ bool XenoVM::Pop(XenoValue& value) {
 }
 
 bool XenoVM::PopTwo(XenoValue& a, XenoValue& b) {
-    if (stack_pointer < 2) {
-        Serial.println("CRITICAL ERROR: Stack underflow in binary operation - terminating execution");
+    if (stack_pointer - (call_stack.empty() ? 0 : call_stack.back().stack_base) < 2) {
+        runtime_error = true;
         running = false;
+        Serial.println("CRITICAL ERROR: Stack underflow in binary operation - terminating execution");
         return false;
     }
     b = stack[--stack_pointer];
@@ -181,9 +181,10 @@ bool XenoVM::PopTwo(XenoValue& a, XenoValue& b) {
 }
 
 bool XenoVM::Peek(XenoValue& value) {
-    if (stack_pointer == 0) {
-        Serial.println("CRITICAL ERROR: Stack underflow in peek - terminating execution");
+    if (stack_pointer <= (call_stack.empty() ? 0 : call_stack.back().stack_base)) {
+        runtime_error = true;
         running = false;
+        Serial.println("CRITICAL ERROR: Stack underflow in peek - terminating execution");
         return false;
     }
     value = stack[stack_pointer - 1];
@@ -194,6 +195,8 @@ bool XenoVM::Peek(XenoValue& value) {
 bool XenoVM::Add(int32_t a, int32_t b, int32_t& result) {
     if ((b > 0 && a > std::numeric_limits<int32_t>::max() - b) ||
         (b < 0 && a < std::numeric_limits<int32_t>::min() - b)) {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Integer overflow in addition");
         return false;
     }
@@ -204,6 +207,8 @@ bool XenoVM::Add(int32_t a, int32_t b, int32_t& result) {
 bool XenoVM::Sub(int32_t a, int32_t b, int32_t& result) {
     if ((b > 0 && a < std::numeric_limits<int32_t>::min() + b) ||
         (b < 0 && a > std::numeric_limits<int32_t>::max() + b)) {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Integer overflow in subtraction");
         return false;
     }
@@ -247,17 +252,18 @@ bool XenoVM::Pow(int32_t base, int32_t exponent, int32_t& result) {
     }
 
     result = 1;
-    for (int32_t i = 0; i < exponent; ++i) {
-        if (!Mul(result, base, result)) {
-            Serial.println("ERROR: Integer overflow in power operation");
-            return false;
-        }
+    while (exponent > 0) {
+        if ((exponent & 1) && !Mul(result, base, result)) return false;
+        exponent >>= 1;
+        if (exponent && !Mul(base, base, base)) return false;
     }
     return true;
 }
 
 bool XenoVM::Mod(int32_t a, int32_t b, int32_t& result) {
     if (b == 0) {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Modulo by zero");
         return false;
     }
@@ -269,49 +275,6 @@ bool XenoVM::Mod(int32_t a, int32_t b, int32_t& result) {
 
     result = a % b;
     return true;
-}
-
-XenoValue XenoVM::Sqrt(const XenoValue& a) {
-    if (a.type == TYPE_INT) {
-        if (a.int_val < 0) {
-            Serial.println("ERROR: Square root of negative number");
-            return XenoValue::makeInt(0);
-        }
-        return XenoValue::makeFloat(sqrt(static_cast<float>(a.int_val)));
-    } else if (a.type == TYPE_FLOAT) {
-        if (a.float_val < 0) {
-            Serial.println("ERROR: Square root of negative number");
-            return XenoValue::makeFloat(0.0f);
-        }
-        return XenoValue::makeFloat(sqrt(a.float_val));
-    }
-    return XenoValue::makeInt(0);
-}
-
-XenoValue XenoVM::Max(const XenoValue& a, const XenoValue& b) {
-    if (bothNumeric(a, b)) {
-        if (a.type == TYPE_FLOAT || b.type == TYPE_FLOAT) {
-            float a_val = toFloat(a);
-            float b_val = toFloat(b);
-            return XenoValue::makeFloat(max(a_val, b_val));
-        } else {
-            return XenoValue::makeInt(max(a.int_val, b.int_val));
-        }
-    }
-    return XenoValue::makeInt(0);
-}
-
-XenoValue XenoVM::Min(const XenoValue& a, const XenoValue& b) {
-    if (bothNumeric(a, b)) {
-        if (a.type == TYPE_FLOAT || b.type == TYPE_FLOAT) {
-            float a_val = toFloat(a);
-            float b_val = toFloat(b);
-            return XenoValue::makeFloat(min(a_val, b_val));
-        } else {
-            return XenoValue::makeInt(min(a.int_val, b.int_val));
-        }
-    }
-    return XenoValue::makeInt(0);
 }
 
 XenoValue XenoVM::convertToFloat(const XenoValue& val) {
@@ -346,6 +309,9 @@ XenoValue XenoVM::performAddition(const XenoValue& a, const XenoValue& b) {
             if (Add(a.int_val, b.int_val, result)) {
                 return XenoValue::makeInt(result);
             } else {
+                runtime_error = true;
+                running = false;
+                Serial.println("ERROR: Invalid or overflowing arithmetic operation");
                 return XenoValue::makeInt(0);
             }
         }
@@ -365,6 +331,9 @@ XenoValue XenoVM::performSubtraction(const XenoValue& a, const XenoValue& b) {
             if (Sub(a.int_val, b.int_val, result)) {
                 return XenoValue::makeInt(result);
             } else {
+                runtime_error = true;
+                running = false;
+                Serial.println("ERROR: Invalid or overflowing arithmetic operation");
                 return XenoValue::makeInt(0);
             }
         }
@@ -383,6 +352,9 @@ XenoValue XenoVM::performMultiplication(const XenoValue& a, const XenoValue& b) 
             if (Mul(a.int_val, b.int_val, result)) {
                 return XenoValue::makeInt(result);
             } else {
+                runtime_error = true;
+                running = false;
+                Serial.println("ERROR: Invalid or overflowing arithmetic operation");
                 return XenoValue::makeInt(0);
             }
         }
@@ -399,16 +371,22 @@ XenoValue XenoVM::performDivision(const XenoValue& a, const XenoValue& b) {
             if (b_val != 0.0f) {
                 return XenoValue::makeFloat(a_val / b_val);
             }
+            runtime_error = true;
+            running = false;
             Serial.println("ERROR: Division by zero");
             return XenoValue::makeFloat(0.0f);
         } else {
             if (b.int_val != 0) {
                 if (a.int_val == std::numeric_limits<int32_t>::min() && b.int_val == -1) {
+                    runtime_error = true;
+                    running = false;
                     Serial.println("ERROR: Integer overflow in division");
                     return XenoValue::makeInt(0);
                 }
                 return XenoValue::makeInt(a.int_val / b.int_val);
             } else {
+                runtime_error = true;
+                running = false;
                 Serial.println("ERROR: Division by zero");
                 return XenoValue::makeInt(0);
             }
@@ -426,6 +404,8 @@ XenoValue XenoVM::performModulo(const XenoValue& a, const XenoValue& b) {
             return XenoValue::makeInt(0);
         }
     } else {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Modulo requires integer operands");
         return XenoValue::makeInt(0);
     }
@@ -442,22 +422,12 @@ XenoValue XenoVM::performPower(const XenoValue& a, const XenoValue& b) {
             if (Pow(a.int_val, b.int_val, result)) {
                 return XenoValue::makeInt(result);
             } else {
+                runtime_error = true;
+                running = false;
+                Serial.println("ERROR: Invalid or overflowing arithmetic operation");
                 return XenoValue::makeInt(0);
             }
         }
-    }
-    return XenoValue::makeInt(0);
-}
-
-XenoValue XenoVM::performAbs(const XenoValue& a) {
-    if (a.type == TYPE_INT) {
-        if (a.int_val == std::numeric_limits<int32_t>::min()) {
-            Serial.println("ERROR: Integer overflow in absolute value");
-            return XenoValue::makeInt(std::numeric_limits<int32_t>::max());
-        }
-        return XenoValue::makeInt(abs(a.int_val));
-    } else if (a.type == TYPE_FLOAT) {
-        return XenoValue::makeFloat(fabs(a.float_val));
     }
     return XenoValue::makeInt(0);
 }
@@ -545,7 +515,13 @@ bool XenoVM::performComparison(const XenoValue& a, const XenoValue& b, uint8_t o
 }
 
 uint16_t XenoVM::addString(const String& str) {
-    String safe_str = security.sanitizeString(str);
+    String safe_str = str;
+    if (str.length() > security_config.getMaxStringLength()) {
+        runtime_error = true;
+        running = false;
+        Serial.println("ERROR: String too long");
+        return 0;
+    }
 
     auto it = string_lookup.find(safe_str);
     if (it != string_lookup.end()) {
@@ -560,6 +536,8 @@ uint16_t XenoVM::addString(const String& str) {
     }
 
     if (string_table.size() >= 65535) {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: String table overflow");
         return 0;
     }
@@ -575,6 +553,7 @@ bool XenoVM::isInteger(const String& str) {
     const char* cstr = str.c_str();
     size_t start = 0;
     if (cstr[0] == '-') start = 1;
+    if (start == str.length()) return false;
     for (size_t i = start; i < str.length(); ++i) {
         if (!isdigit(cstr[i])) return false;
     }
@@ -587,6 +566,7 @@ bool XenoVM::isFloat(const String& str) {
     bool has_decimal = false;
     size_t start = 0;
     if (cstr[0] == '-') start = 1;
+    if (start == str.length()) return false;
     for (size_t i = start; i < str.length(); ++i) {
         if (cstr[i] == '.') {
             if (has_decimal) return false;
@@ -612,12 +592,16 @@ void XenoVM::handlePRINT(const XenoInstruction& instr) {
     if (instr.arg1 < string_table.size()) {
         Serial.println(string_table[instr.arg1]);
     } else {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Invalid string index");
     }
 }
 
 void XenoVM::handleLED_ON(const XenoInstruction& instr) {
     if (!security.isPinAllowed(instr.arg1)) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Pin not allowed: ");
         Serial.println(instr.arg1);
         return;
@@ -630,6 +614,8 @@ void XenoVM::handleLED_ON(const XenoInstruction& instr) {
 
 void XenoVM::handleLED_OFF(const XenoInstruction& instr) {
     if (!security.isPinAllowed(instr.arg1)) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Pin not allowed: ");
         Serial.println(instr.arg1);
         return;
@@ -683,6 +669,9 @@ void XenoVM::handlePOP(const XenoInstruction& instr) {
 void XenoVM::handleBINARY_OP(const XenoInstruction& instr) {
     XenoValue a, b;
     if (!PopTwo(a, b)) return;
+    if (!(instr.opcode == OP_ADD && (a.type == TYPE_STRING || b.type == TYPE_STRING)) && !bothNumeric(a, b)) {
+        Serial.println("ERROR: Numeric operands required"); runtime_error = true; running = false; return;
+    }
 
     XenoValue result;
 
@@ -705,52 +694,21 @@ void XenoVM::handleBINARY_OP(const XenoInstruction& instr) {
         case OP_POW:
             result = performPower(a, b);
             break;
-        case OP_MAX:
-            result = Max(a, b);
-            break;
-        case OP_MIN:
-            result = Min(a, b);
-            break;
         default:
             return;
     }
 
-    if (!Push(result)) return;
-}
-
-void XenoVM::handleUNARY_MATH(const XenoInstruction& instr) {
-    XenoValue a;
-    if (!Peek(a)) return;
-
-    XenoValue result;
-
-    switch (instr.opcode) {
-        case OP_ABS:
-            result = performAbs(a);
-            break;
-        case OP_SQRT:
-            result = Sqrt(a);
-            break;
-        case OP_SIN:
-            result = XenoValue::makeFloat(sin(toFloat(a)));
-            break;
-        case OP_COS:
-            result = XenoValue::makeFloat(cos(toFloat(a)));
-            break;
-        case OP_TAN:
-            result = XenoValue::makeFloat(tan(toFloat(a)));
-            break;
-        default:
-            return;
+    if (result.type == TYPE_FLOAT && !std::isfinite(result.float_val)) {
+        Serial.println("ERROR: Floating-point domain error or overflow"); runtime_error = true; running = false; return;
     }
-
-    stack[stack_pointer - 1] = result;
+    if (!runtime_error && !Push(result)) return;
 }
 
 void XenoVM::handleINPUT(const XenoInstruction& instr) {
     if (instr.arg1 >= string_table.size()) {
-        Serial.println("ERROR: Invalid variable name index in INPUT");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid variable name index in INPUT");
         return;
     }
 
@@ -788,7 +746,8 @@ void XenoVM::handleINPUT(const XenoInstruction& instr) {
         input_value = XenoValue::makeString(addString(input_str));
     }
 
-    variables[var_name] = input_value;
+    if (call_stack.empty()) variables[var_name] = input_value;
+    else call_stack.back().locals[var_name] = input_value;
     Serial.print("-> ");
     Serial.println(input_str);
 }
@@ -798,7 +757,7 @@ void XenoVM::handleComparisonOp(const XenoInstruction& instr, uint8_t op) {
     if (!PopTwo(a, b)) return;
 
     bool result = performComparison(a, b, op);
-    if (!Push(XenoValue::makeInt(result ? 0 : 1))) return;
+    if (!Push(XenoValue::makeBool(result))) return;
 }
 
 void XenoVM::handleEQ(const XenoInstruction& instr) { handleComparisonOp(instr, OP_EQ); }
@@ -823,8 +782,9 @@ void XenoVM::handlePRINT_NUM(const XenoInstruction& instr) {
 // ---- STORE с поддержкой локальных ----
 void XenoVM::handleSTORE(const XenoInstruction& instr) {
     if (instr.arg1 >= string_table.size()) {
-        Serial.println("ERROR: Invalid variable name index in STORE");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid variable name index in STORE");
         return;
     }
     XenoValue value;
@@ -834,11 +794,8 @@ void XenoVM::handleSTORE(const XenoInstruction& instr) {
     // Проверяем локальные переменные текущего кадра
     if (!call_stack.empty()) {
         CallFrame& frame = call_stack.back();
-        auto it = frame.locals.find(var_name);
-        if (it != frame.locals.end()) {
-            it->second = value;
-            return;
-        }
+        frame.locals[var_name] = value;
+        return;
     }
     // Иначе глобальные
     variables[var_name] = value;
@@ -847,8 +804,9 @@ void XenoVM::handleSTORE(const XenoInstruction& instr) {
 // ---- LOAD с поддержкой локальных ----
 void XenoVM::handleLOAD(const XenoInstruction& instr) {
     if (instr.arg1 >= string_table.size()) {
-        Serial.println("ERROR: Invalid variable name index in LOAD");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid variable name index in LOAD");
         return;
     }
     String var_name = string_table[instr.arg1];
@@ -867,6 +825,8 @@ void XenoVM::handleLOAD(const XenoInstruction& instr) {
     if (it != variables.end()) {
         if (!Push(it->second)) return;
     } else {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Variable not found: ");
         Serial.println(var_name);
         if (!Push(XenoValue::makeInt(0))) return;
@@ -877,8 +837,9 @@ void XenoVM::handleJUMP(const XenoInstruction& instr) {
     if (instr.arg1 < program.size()) {
         program_counter = instr.arg1;
     } else {
-        Serial.println("ERROR: Jump to invalid address");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Jump to invalid address");
         return;
     }
 }
@@ -893,10 +854,10 @@ void XenoVM::handleJUMP_IF(const XenoInstruction& instr) {
         case TYPE_FLOAT: condition = (condition_val.float_val != 0.0f); break;
         case TYPE_STRING: condition = !string_table[condition_val.string_index].isEmpty(); break;
         case TYPE_BOOL: condition = condition_val.bool_val; break;
-        case TYPE_ARRAY: condition = (condition_val.array_index != 0); break;
+        case TYPE_ARRAY: condition = true; break;
     }
 
-    if (condition && instr.arg1 < program.size()) {
+    if (!condition && instr.arg1 < program.size()) {
         program_counter = instr.arg1;
     }
 }
@@ -969,6 +930,8 @@ void XenoVM::handleNEG(const XenoInstruction& instr) {
     if (!Peek(a)) return;
     if (a.type == TYPE_INT) {
         if (a.int_val == std::numeric_limits<int32_t>::min()) {
+            runtime_error = true;
+            running = false;
             Serial.println("ERROR: Integer overflow in negation");
             stack[stack_pointer - 1] = XenoValue::makeInt(0);
             return;
@@ -977,6 +940,8 @@ void XenoVM::handleNEG(const XenoInstruction& instr) {
     } else if (a.type == TYPE_FLOAT) {
         stack[stack_pointer - 1] = XenoValue::makeFloat(-a.float_val);
     } else {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: Negation requires numeric operand");
         stack[stack_pointer - 1] = XenoValue::makeInt(0);
     }
@@ -986,14 +951,16 @@ void XenoVM::handleARRAY_NEW(const XenoInstruction& instr) {
     XenoValue sizeVal;
     if (!Pop(sizeVal)) return;
     if (sizeVal.type != TYPE_INT) {
-        Serial.println("ERROR: Array size must be integer");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Array size must be integer");
         return;
     }
     int size = sizeVal.int_val;
     if (size < 0 || size > 1024) {
-        Serial.println("ERROR: Invalid array size");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid array size");
         return;
     }
     std::vector<XenoValue> arr(size, XenoValue::makeInt(0));
@@ -1008,25 +975,29 @@ void XenoVM::handleARRAY_GET(const XenoInstruction& instr) {
     if (!Pop(idxVal)) return;
     if (!Pop(arrVal)) return;
     if (arrVal.type != TYPE_ARRAY) {
-        Serial.println("ERROR: ARRAY_GET on non-array");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: ARRAY_GET on non-array");
         return;
     }
     if (idxVal.type != TYPE_INT) {
-        Serial.println("ERROR: Array index must be integer");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Array index must be integer");
         return;
     }
     uint16_t arrIdx = arrVal.array_index;
     if (arrIdx >= arrays.size()) {
-        Serial.println("ERROR: Invalid array reference");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid array reference");
         return;
     }
     int index = idxVal.int_val;
     if (index < 0 || index >= (int)arrays[arrIdx].size()) {
-        Serial.println("ERROR: Array index out of bounds");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Array index out of bounds");
         return;
     }
     XenoValue elem = arrays[arrIdx][index];
@@ -1039,25 +1010,29 @@ void XenoVM::handleARRAY_SET(const XenoInstruction& instr) {
     if (!Pop(idxVal)) return;
     if (!Pop(arrVal)) return;
     if (arrVal.type != TYPE_ARRAY) {
-        Serial.println("ERROR: ARRAY_SET on non-array");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: ARRAY_SET on non-array");
         return;
     }
     if (idxVal.type != TYPE_INT) {
-        Serial.println("ERROR: Array index must be integer");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Array index must be integer");
         return;
     }
     uint16_t arrIdx = arrVal.array_index;
     if (arrIdx >= arrays.size()) {
-        Serial.println("ERROR: Invalid array reference");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid array reference");
         return;
     }
     int index = idxVal.int_val;
     if (index < 0 || index >= (int)arrays[arrIdx].size()) {
-        Serial.println("ERROR: Array index out of bounds");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Array index out of bounds");
         return;
     }
     arrays[arrIdx][index] = val;
@@ -1067,14 +1042,16 @@ void XenoVM::handleARRAY_LEN(const XenoInstruction& instr) {
     XenoValue arrVal;
     if (!Peek(arrVal)) return;
     if (arrVal.type != TYPE_ARRAY) {
-        Serial.println("ERROR: ARRAY_LEN on non-array");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: ARRAY_LEN on non-array");
         return;
     }
     uint16_t arrIdx = arrVal.array_index;
     if (arrIdx >= arrays.size()) {
-        Serial.println("ERROR: Invalid array reference");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid array reference");
         return;
     }
     int len = arrays[arrIdx].size();
@@ -1083,6 +1060,8 @@ void XenoVM::handleARRAY_LEN(const XenoInstruction& instr) {
 
 void XenoVM::handleANALOG_READ(const XenoInstruction& instr) {
     if (!security.isPinAllowed(instr.arg1)) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Pin not allowed: ");
         Serial.println(instr.arg1);
         return;
@@ -1093,6 +1072,8 @@ void XenoVM::handleANALOG_READ(const XenoInstruction& instr) {
 
 void XenoVM::handleANALOG_WRITE(const XenoInstruction& instr) {
     if (!security.isPinAllowed(instr.arg1)) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Pin not allowed: ");
         Serial.println(instr.arg1);
         return;
@@ -1105,10 +1086,14 @@ void XenoVM::handleANALOG_WRITE(const XenoInstruction& instr) {
     } else if (val.type == TYPE_FLOAT) {
         analogVal = (int)val.float_val;
     } else {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: analogWrite value must be numeric");
         return;
     }
     if (analogVal < 0 || analogVal > 255) {
+        runtime_error = true;
+        running = false;
         Serial.println("ERROR: analogWrite value out of range (0-255)");
         return;
     }
@@ -1117,6 +1102,8 @@ void XenoVM::handleANALOG_WRITE(const XenoInstruction& instr) {
 
 void XenoVM::handleDIGITAL_READ(const XenoInstruction& instr) {
     if (!security.isPinAllowed(instr.arg1)) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Pin not allowed: ");
         Serial.println(instr.arg1);
         return;
@@ -1134,22 +1121,58 @@ void XenoVM::handleCONVERT_TO_FLOAT(const XenoInstruction& instr) {
     } else if (val.type == TYPE_FLOAT) {
         // уже float
     } else {
-        Serial.println("ERROR: Cannot convert to float");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Cannot convert to float");
     }
 }
 
 // ---- ОБРАБОТЧИК OP_CALL ----
+void XenoVM::handleNATIVE_CALL(const XenoInstruction& instr) {
+    if (instr.arg1 >= string_table.size()) { runtime_error = true; running = false; return; }
+    auto found = native_functions.find(string_table[instr.arg1]);
+    if (found == native_functions.end() || found->second.parameters.size() != instr.arg2 ||
+        stack_pointer - (call_stack.empty() ? 0 : call_stack.back().stack_base) < instr.arg2) {
+        Serial.println("ERROR: Invalid native call"); runtime_error = true; running = false; return;
+    }
+    const auto& function = found->second;
+    std::vector<XenoValue> args(instr.arg2);
+    for (size_t i = args.size(); i > 0; --i) {
+        if (!Pop(args[i - 1])) return;
+        if (!xenoMatchesType(function.parameters[i - 1], args[i - 1].type)) {
+            Serial.println("ERROR: Native function argument type mismatch"); runtime_error = true; running = false; return;
+        }
+    }
+    XenoNativeContext context{arrays, security_config.getAllowedPins(), string_table,
+        [this](const String& value) { return XenoValue::makeString(addString(value)); }};
+    XenoValue result;
+    String error;
+    if (!function.invoke(context, args, result, error) || !xenoMatchesType(function.result_type, result.type)) {
+        Serial.print("ERROR: "); Serial.println(error);
+        runtime_error = true;
+        running = false; return;
+    }
+    if ((result.type == TYPE_STRING && result.string_index >= string_table.size()) ||
+        (result.type == TYPE_ARRAY && result.array_index >= arrays.size()) ||
+        (result.type == TYPE_FLOAT && !std::isfinite(result.float_val))) {
+        Serial.println("ERROR: Invalid native result"); runtime_error = true; running = false; return;
+    }
+    if (!runtime_error) Push(result);
+}
+
 void XenoVM::handleCALL(const XenoInstruction& instr) {
     if (instr.arg1 >= string_table.size()) {
-        Serial.println("ERROR: Invalid function name index in CALL");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Invalid function name index in CALL");
         return;
     }
     String funcName = string_table[instr.arg1];
 
     auto it = function_table.find(funcName);
     if (it == function_table.end()) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Function '");
         Serial.print(funcName);
         Serial.println("' not found in function table");
@@ -1158,7 +1181,9 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
     }
     const FunctionInfo& funcInfo = it->second;
 
-    if (stack_pointer < (uint32_t)funcInfo.arity) {
+    if (stack_pointer - (call_stack.empty() ? 0 : call_stack.back().stack_base) < (uint32_t)funcInfo.arity) {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Not enough arguments on stack for function '");
         Serial.print(funcName);
         Serial.print("' (expected ");
@@ -1170,6 +1195,12 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
         return;
     }
 
+    if (call_stack.size() >= max_stack_size || funcInfo.address < 0 ||
+        static_cast<size_t>(funcInfo.address) >= program.size()) {
+        runtime_error = true;
+        running = false;
+        Serial.println("ERROR: Call depth limit or invalid function address"); running = false; return;
+    }
     uint32_t return_address = program_counter; // уже указывает на следующую инструкцию
 
     CallFrame frame;
@@ -1186,6 +1217,8 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
         args[i] = val;
     }
 
+    frame.stack_base = stack_pointer;
+
     // Заполняем локальные переменные параметрами
     for (int i = 0; i < funcInfo.arity; ++i) {
         const String& paramName = funcInfo.parameters[i];
@@ -1199,15 +1232,15 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
 // ---- ОБРАБОТЧИК OP_RETURN ----
 void XenoVM::handleRETURN(const XenoInstruction& instr) {
     if (call_stack.empty()) {
-        Serial.println("ERROR: RETURN without active call frame");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: RETURN without active call frame");
         return;
     }
 
     // Извлекаем результат со стека (если есть)
     XenoValue result = XenoValue::makeInt(0);
-    if (stack_pointer > 0) {
-        // Если на стеке есть значение, считаем его результатом
+    if (instr.arg1 != 0 && stack_pointer > call_stack.back().stack_base) {
         if (!Pop(result)) {
             running = false;
             return;
@@ -1217,6 +1250,7 @@ void XenoVM::handleRETURN(const XenoInstruction& instr) {
     // Восстанавливаем кадр
     CallFrame frame = call_stack.back();
     call_stack.pop_back();
+    stack_pointer = frame.stack_base;
 
     // Восстанавливаем program_counter на адрес возврата
     program_counter = frame.return_address;
@@ -1252,20 +1286,27 @@ void XenoVM::loadProgram(const std::vector<XenoInstruction>& bytecode,
                         const std::vector<String>& strings, bool less_output) {
     resetState();
 
-    std::vector<String> sanitized_strings;
-    sanitized_strings.reserve(strings.size());
+    std::vector<String> validated_strings;
+    validated_strings.reserve(strings.size());
     for (const String& str : strings) {
-        sanitized_strings.push_back(security.sanitizeString(str));
+        if (str.length() > security_config.getMaxStringLength()) {
+            runtime_error = true;
+            running = false;
+            Serial.println("ERROR: String too long");
+            return;
+        }
+        validated_strings.push_back(str);
     }
 
-    if (!security.verifyBytecode(bytecode, sanitized_strings)) {
-        Serial.println("SECURITY: Bytecode verification failed - refusing to load");
+    if (!security.verifyBytecode(bytecode, validated_strings)) {
+        runtime_error = true;
         running = false;
+        Serial.println("SECURITY: Bytecode verification failed - refusing to load");
         return;
     }
 
     program = bytecode;
-    string_table = sanitized_strings;
+    string_table = validated_strings;
 
     for (size_t i = 0; i < string_table.size(); ++i) {
         string_lookup[string_table[i]] = i;
@@ -1276,13 +1317,15 @@ void XenoVM::loadProgram(const std::vector<XenoInstruction>& bytecode,
 }
 
 bool XenoVM::step() {
-    if (!running || program_counter >= program.size()) {
-        return false;
+    if (!running) return false;
+    if (program_counter >= program.size()) {
+        Serial.println("ERROR: Program ended without HALT"); runtime_error = true; running = false; return false;
     }
 
     if (++iteration_count > MAX_ITERATIONS) {
-        Serial.println("ERROR: Iteration limit exceeded - possible infinite loop");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Iteration limit exceeded - possible infinite loop");
         return false;
     }
 
@@ -1292,6 +1335,8 @@ bool XenoVM::step() {
     if (handler != nullptr) {
         (this->*handler)(instr);
     } else {
+        runtime_error = true;
+        running = false;
         Serial.print("ERROR: Unknown instruction ");
         Serial.println(instr.opcode);
         running = false;
@@ -1300,8 +1345,9 @@ bool XenoVM::step() {
 
     instruction_count++;
     if (instruction_count > max_instructions) {
-        Serial.println("ERROR: Instruction limit exceeded - possible infinite loop");
+        runtime_error = true;
         running = false;
+        Serial.println("ERROR: Instruction limit exceeded - possible infinite loop");
         return false;
     }
 

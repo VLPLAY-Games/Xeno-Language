@@ -21,6 +21,7 @@
 #include <map>
 #include <stack>
 #include "../xeno_common.h"
+#include "../libraries/xeno_library.h"
 #include "../security/xeno_security.h"
 #include "../security/xeno_security_config.h"
 
@@ -38,6 +39,8 @@ class XenoVM {
     std::map<String, XenoValue> variables;       // Глобальные переменные
     std::vector<std::vector<XenoValue>> arrays;
     bool running;
+    bool runtime_error;
+    std::map<String, XenoNativeFunction> native_functions;
     uint32_t instruction_count;
     uint32_t max_instructions;
     uint32_t iteration_count;
@@ -69,9 +72,6 @@ class XenoVM {
     bool Mul(int32_t a, int32_t b, int32_t& result);
     bool Pow(int32_t base, int32_t exponent, int32_t& result);
     bool Mod(int32_t a, int32_t b, int32_t& result);
-    XenoValue Sqrt(const XenoValue& a);
-    XenoValue Max(const XenoValue& a, const XenoValue& b);
-    XenoValue Min(const XenoValue& a, const XenoValue& b);
     XenoValue convertToFloat(const XenoValue& val);
     bool bothNumeric(const XenoValue& a, const XenoValue& b);
     XenoValue performAddition(const XenoValue& a, const XenoValue& b);
@@ -80,7 +80,6 @@ class XenoVM {
     XenoValue performDivision(const XenoValue& a, const XenoValue& b);
     XenoValue performModulo(const XenoValue& a, const XenoValue& b);
     XenoValue performPower(const XenoValue& a, const XenoValue& b);
-    XenoValue performAbs(const XenoValue& a);
     bool performComparison(const XenoValue& a, const XenoValue& b, uint8_t op);
     uint16_t addString(const String& str);
     bool isInteger(const String& str);
@@ -109,7 +108,6 @@ class XenoVM {
     void handleLOAD(const XenoInstruction& instr);
     void handleJUMP(const XenoInstruction& instr);
     void handleJUMP_IF(const XenoInstruction& instr);
-    void handleUNARY_MATH(const XenoInstruction& instr);
     void handleHALT(const XenoInstruction& instr);
     void handleBINARY_OP(const XenoInstruction& instr);
     void handleComparisonOp(const XenoInstruction& instr, uint8_t op);
@@ -131,6 +129,7 @@ class XenoVM {
 
     // Обработчики функций
     void handleCALL(const XenoInstruction& instr);
+    void handleNATIVE_CALL(const XenoInstruction& instr);
     void handleRETURN(const XenoInstruction& instr);  // добавлен
 
  protected:

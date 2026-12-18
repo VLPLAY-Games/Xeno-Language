@@ -27,7 +27,6 @@ class XenoSecurity {
     XenoSecurityConfig& config;
 
  protected:
-    friend class XenoSecurity;
     friend class XenoLanguage;
     friend class XenoCompiler;
     friend class XenoVM;

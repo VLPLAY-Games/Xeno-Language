@@ -34,6 +34,7 @@ class XenoLanguage {
     XenoCompiler* compiler;
     XenoVM* vm;
 
+    std::map<String, XenoLibrary> libraries;
     fs::FS* filesystem = nullptr;   // Указатель на файловую систему для импорта
 
     void recreateObjects();
@@ -48,6 +49,8 @@ class XenoLanguage {
 
     // Установка файловой системы для импорта
     void setFileSystem(fs::FS& fs) { filesystem = &fs; }
+
+    bool registerLibrary(const XenoLibrary& library);
 
     bool compile(const String& source_code);
     bool run(bool less_output = true);

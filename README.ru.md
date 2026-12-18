@@ -1,3 +1,5 @@
+Функции, импорт и подключаемые библиотеки: [руководство](docs/functions-and-libraries.md). План развития под ESP32: [список](docs/esp32-roadmap.ru.md).
+
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 

@@ -1,3 +1,5 @@
+Functions, imports and standard modules: [guide](docs/functions-and-libraries.md).
+
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 

@@ -1,0 +1,10 @@
+name: Host regression tests
+on: [push, pull_request]
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/host/run.sh
+        env:
+          ASAN_OPTIONS: detect_leaks=1

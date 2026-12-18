@@ -11,6 +11,7 @@ void setup() {
     
     // Example: Fixed math operations
     String mathProgram = R"(
+        import math
         print "Math Operations Demo"
         
         // Modulo (remainder) operations

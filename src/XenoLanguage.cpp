@@ -21,6 +21,7 @@ XenoLanguage::XenoLanguage() {
     compiler = new XenoCompiler(security_config);
     vm = new XenoVM(security_config);
     filesystem = nullptr;
+    for (const auto& library : xenoStandardLibraries()) registerLibrary(library);
 }
 
 XenoLanguage::~XenoLanguage() {
@@ -35,29 +36,53 @@ void XenoLanguage::recreateObjects() {
     if (filesystem != nullptr) {
         compiler->setFileSystem(filesystem);
     }
+    compiler->libraries = libraries;
     vm = new XenoVM(security_config);
+}
+
+bool XenoLanguage::registerLibrary(const XenoLibrary& library) {
+    auto validName = [](const String& name) {
+        if (name.isEmpty() || !(isalpha(name[0]) || name[0] == '_')) return false;
+        for (size_t i = 1; i < name.length(); ++i) if (!(isalnum(name[i]) || name[i] == '_')) return false;
+        return true;
+    };
+    if (!validName(library.name) || libraries.find(library.name) != libraries.end()) return false;
+    std::vector<String> names;
+    for (const auto& function : library.functions) {
+        if (!validName(function.name) || !function.invoke || function.parameters.size() > 65535 ||
+            std::find(names.begin(), names.end(), function.name) != names.end()) return false;
+        names.push_back(function.name);
+    }
+    libraries[library.name] = library;
+    return true;
 }
 
 bool XenoLanguage::compile(const String& source_code) {
     recreateObjects();
     compiler->compile(source_code);
-    return true;
+    return !compiler->compile_error;
 }
 
 bool XenoLanguage::run(bool less_output) {
+    if (compiler->compile_error) return false;
     vm->loadProgram(compiler->getBytecode(), compiler->getStringTable(), less_output);
     vm->setFunctionTable(compiler->getFunctions());
+    vm->native_functions = compiler->native_functions;
+    if (!vm->isRunning()) return false;
     vm->run(less_output);
-    return true;
+    return !vm->runtime_error;
 }
 
 bool XenoLanguage::compile_and_run(const String& source_code, bool less_output) {
     recreateObjects();
     compiler->compile(source_code);
+    if (compiler->compile_error) return false;
     vm->loadProgram(compiler->getBytecode(), compiler->getStringTable(), less_output);
     vm->setFunctionTable(compiler->getFunctions());
+    vm->native_functions = compiler->native_functions;
+    if (!vm->isRunning()) return false;
     vm->run(less_output);
-    return true;
+    return !vm->runtime_error;
 }
 
 void XenoLanguage::step() {

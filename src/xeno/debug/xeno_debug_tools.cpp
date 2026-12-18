@@ -171,6 +171,14 @@ void Debugger::printInstruction(size_t index, const XenoInstruction& instr,
             hasArg = true;
             break;
 
+        case OP_NATIVE_CALL:
+            Serial.print("NATIVE_CALL ");
+            printStringArg(instr.arg1, string_table, false);
+            Serial.print(" argc=");
+            Serial.print(instr.arg2);
+            hasArg = true;
+            break;
+
         case OP_JUMP_IF:
             Serial.print("JUMP_IF ");
             Serial.print(instr.arg1);

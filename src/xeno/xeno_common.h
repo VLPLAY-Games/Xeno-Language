@@ -78,6 +78,7 @@ enum XenoOpcodes {
     OP_FUNC_END   = 48,
     OP_CALL       = 49,
     OP_RETURN     = 50,
+    OP_NATIVE_CALL = 51,
 
     OP_HALT = 255
 };
@@ -148,6 +149,7 @@ struct FunctionInfo {
 // CallFrame for VM
 struct CallFrame {
     uint32_t return_address;
+    uint32_t stack_base;
     std::map<String, XenoValue> locals;
 };
 
