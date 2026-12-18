@@ -83,12 +83,30 @@ enum XenoOpcodes {
     OP_SC_AND = 52,
     OP_SC_OR = 53,
     OP_TO_BOOL = 54,
+    OP_PUSH_VALUE = 55,
+    OP_CAST = 56,
+    OP_FIELD_GET = 57,
+    OP_FIELD_SET = 58,
 
     OP_HALT = 255
 };
 
 // Data types
-enum XenoDataType { TYPE_INT = 0, TYPE_FLOAT = 1, TYPE_STRING = 2, TYPE_BOOL = 3, TYPE_ARRAY = 4, TYPE_ANY = 5 };
+enum XenoDataType {
+    TYPE_INT = 0,
+    TYPE_FLOAT = 1,
+    TYPE_STRING = 2,
+    TYPE_BOOL = 3,
+    TYPE_ARRAY = 4,
+    TYPE_ANY = 5,
+    TYPE_NULL = 6,
+    TYPE_INT64 = 7,
+    TYPE_UINT64 = 8,
+    TYPE_DOUBLE = 9,
+    TYPE_BUFFER = 10,
+    TYPE_OBJECT = 11,
+    TYPE_VOID = 12
+};
 
 // Value structure
 struct XenoValue {
@@ -99,6 +117,10 @@ struct XenoValue {
         uint16_t string_index;
         bool bool_val;
         uint16_t array_index;
+        int64_t int64_val;
+        uint64_t uint64_val;
+        double double_val;
+        uint16_t object_index;
     };
 
     XenoValue();
@@ -108,6 +130,18 @@ struct XenoValue {
     static XenoValue makeString(uint16_t str_idx);
     static XenoValue makeBool(bool val);
     static XenoValue makeArray(uint16_t arr_idx);
+    static XenoValue makeNull();
+    static XenoValue makeInt64(int64_t value);
+    static XenoValue makeUInt64(uint64_t value);
+    static XenoValue makeDouble(double value);
+    static XenoValue makeObject(XenoDataType type, uint16_t index);
+};
+
+struct XenoRecord {
+    String name;
+    bool sealed = false;
+    std::map<String, XenoValue> fields;
+    std::map<String, XenoDataType> constraints;
 };
 
 // Bytecode instruction
@@ -139,6 +173,8 @@ struct FunctionInfo {
     std::vector<String> parameters;
     int address;
     int arity;
+    std::vector<XenoDataType> parameter_types;
+    XenoDataType result_type = TYPE_ANY;
 };
 
 // CallFrame for VM
@@ -147,6 +183,7 @@ struct CallFrame {
     uint32_t stack_base;
     bool event_callback = false;
     uint32_t segment_before = 0;
+    XenoDataType result_type = TYPE_ANY;
     std::map<String, XenoValue> locals;
 };
 

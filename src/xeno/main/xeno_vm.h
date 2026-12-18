@@ -40,6 +40,14 @@ class XenoVM {
 
     std::map<String, XenoValue> variables;  // Глобальные переменные
     std::vector<std::vector<XenoValue>> arrays;
+    std::vector<std::vector<uint8_t>> buffers;
+    std::vector<XenoRecord> records;
+    std::vector<bool> live_buffers, live_records;
+    XenoValue makeBuffer(size_t size);
+    XenoValue makeRecord();
+    bool loadFragment(const std::vector<XenoInstruction>& code, const std::vector<String>& strings, size_t entry);
+    void handleVALUE(const XenoInstruction& instr);
+    void handleFIELD(const XenoInstruction& instr);
     bool running;
     bool runtime_error;
     bool main_finished = false;
@@ -50,10 +58,12 @@ class XenoVM {
     uint32_t input_variable = 0;
     String input_buffer;
     XenoPeripherals* peripherals = nullptr;
+    XenoStorage* storage = nullptr;
     size_t memory_limit = 128 * 1024;
     size_t memory_peak = 0;
     size_t transient_bytes = 0;
     size_t static_strings = 0;
+    std::vector<bool> program_strings;
     std::vector<bool> live_arrays;
     std::vector<bool> live_strings;
     struct Timer {

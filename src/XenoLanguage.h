@@ -28,11 +28,12 @@
 #include "xeno/main/xeno_vm.h"
 #include "xeno/runtime/xeno_gpio_events.h"
 #include "xeno/runtime/xeno_peripherals.h"
+#include "xeno/runtime/xeno_storage.h"
 #include "xeno/security/xeno_security_config.h"
 
 class XenoLanguage {
  private:
-    static constexpr const char* xeno_language_version = "v0.2.0";
+    static constexpr const char* xeno_language_version = "v1.0.0";
     static constexpr const char* xeno_language_date = "18.12.2026";
     static constexpr const char* xeno_language_name = "Xeno Language";
 
@@ -44,6 +45,9 @@ class XenoLanguage {
     std::map<String, XenoLibrary> libraries;
     XenoEventQueue event_queue;
     XenoGPIOEvents gpio_events;
+    XenoStorage storage;
+    String session_source;
+    size_t session_main_size = 0;
     std::unique_ptr<XenoPeripherals> owned_peripherals;
     XenoPeripherals* peripherals = nullptr;
     size_t memory_limit = 128 * 1024;
@@ -68,9 +72,18 @@ class XenoLanguage {
         filesystem = &fs;
     }
 
+    bool configureFiles(fs::FS& fs, const String& root = "/", bool writable = false);
+    bool configureNVS(const String& name, bool writable = false);
+    void allowPower(bool allowed);
     bool registerLibrary(const XenoLibrary& library);
 
     bool compile(const String& source_code);
+    bool evaluate(const String& chunk);
+    bool startEvaluation(const String& chunk);
+    bool isSessionIdle() const;
+    bool isWaitingForInput() const;
+    void resetSession();
+    std::map<String, String> getGlobals() const;
     void setPeripherals(XenoPeripherals* backend);
     bool begin(bool less_output = true);
     uint32_t tick(uint32_t instructions = 256, uint32_t microseconds = 2000);

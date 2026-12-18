@@ -16,6 +16,9 @@
 
 #include "XenoLanguage.h"
 
+#include <algorithm>
+#include <map>
+#include <memory>
 #include <vector>
 #ifdef ARDUINO_ARCH_ESP32
 #include <esp_task_wdt.h>
@@ -40,6 +43,7 @@ XenoLanguage::~XenoLanguage() {
 }
 
 void XenoLanguage::recreateObjects() {
+    storage.reset();
     gpio_events.reset();
     if (peripherals)
         peripherals->reset();
@@ -53,6 +57,19 @@ void XenoLanguage::recreateObjects() {
     vm = new XenoVM(security_config);
 }
 
+bool XenoLanguage::configureFiles(fs::FS& fs, const String& root, bool writable) {
+    if (vm->isRunning())
+        return false;
+    return storage.configureFiles(&fs, root, writable);
+}
+bool XenoLanguage::configureNVS(const String& name, bool writable) {
+    if (vm->isRunning())
+        return false;
+    return storage.configureNVS(name, writable);
+}
+void XenoLanguage::allowPower(bool allowed) {
+    storage.allowPower(allowed);
+}
 bool XenoLanguage::registerLibrary(const XenoLibrary& library) {
     auto validName = [](const String& name) {
         if (name.isEmpty() || !(isalpha(name[0]) || name[0] == '_'))
@@ -77,9 +94,113 @@ bool XenoLanguage::registerLibrary(const XenoLibrary& library) {
 }
 
 bool XenoLanguage::compile(const String& source_code) {
+    session_source = "";
+    session_main_size = 0;
     recreateObjects();
     compiler->compile(source_code);
     return !compiler->compile_error;
+}
+
+void XenoLanguage::resetSession() {
+    stop();
+    session_source = "";
+    session_main_size = 0;
+    recreateObjects();
+}
+std::map<String, String> XenoLanguage::getGlobals() const {
+    std::map<String, String> values;
+    for (const auto& value : vm->variables)
+        values[value.first] = vm->convertToString(value.second);
+    return values;
+}
+bool XenoLanguage::isSessionIdle() const {
+    return !vm->isRunning() || (vm->main_finished && vm->call_stack.empty() && !vm->sleeping && !vm->waiting_input);
+}
+bool XenoLanguage::isWaitingForInput() const {
+    return vm->waiting_input;
+}
+bool XenoLanguage::startEvaluation(const String& chunk) {
+    if (!isSessionIdle() || session_source.length() + chunk.length() > 65536)
+        return false;
+    String source = session_source + "\n" + chunk;
+    std::unique_ptr<XenoCompiler> candidate(new XenoCompiler(security_config));
+    candidate->libraries = libraries;
+    candidate->setFileSystem(filesystem);
+    candidate->compile(source);
+    if (candidate->compile_error)
+        return false;
+    size_t main_size = candidate->bytecode.size();
+    for (const auto& function : candidate->functions)
+        main_size = std::min(main_size, static_cast<size_t>(function.second.address));
+    // Reject changed import initializers rather than replaying previously executed code.
+    if (!session_source.isEmpty()) {
+        if (main_size < session_main_size)
+            return false;
+        auto stringArg = [](uint8_t op) {
+            return op == OP_PRINT || op == OP_STORE || op == OP_LOAD || op == OP_PUSH_STRING || op == OP_INPUT || op == OP_CALL ||
+                   op == OP_NATIVE_CALL || op == OP_PUSH_VALUE || op == OP_FIELD_GET || op == OP_FIELD_SET;
+        };
+        for (size_t i = 0; i < session_main_size; ++i) {
+            const auto& old = compiler->bytecode[i];
+            const auto& next = candidate->bytecode[i];
+            if (old.opcode != next.opcode || old.arg2 != next.arg2)
+                return false;
+            if (stringArg(old.opcode)) {
+                if (compiler->string_table[old.arg1] != candidate->string_table[next.arg1])
+                    return false;
+            } else if (old.arg1 != next.arg1)
+                return false;
+        }
+    }
+    if (session_source.isEmpty()) {
+        delete compiler;
+        compiler = candidate.release();
+        if (!begin())
+            return false;
+    } else {
+        vm->running = false;
+        vm->stack_pointer = 0;
+        size_t metadata = 0;
+        for (const auto& f : candidate->functions)
+            metadata += 256 + f.second.parameters.size() * 128;
+        for (const auto& f : candidate->native_functions)
+            metadata += 384 + f.first.length() * 2;
+        if (!vm->checkMemory(metadata))
+            return false;
+        if (!vm->loadFragment(candidate->bytecode, candidate->string_table, session_main_size))
+            return false;
+        delete compiler;
+        compiler = candidate.release();
+        vm->setFunctionTable(compiler->functions);
+        vm->native_functions = compiler->native_functions;
+    }
+    session_source = source;
+    session_main_size = main_size;
+    if (main_size && compiler->bytecode[main_size - 1].opcode == OP_HALT && compiler->bytecode[main_size - 1].arg1 == 0)
+        --session_main_size;
+    return true;
+}
+bool XenoLanguage::evaluate(const String& chunk) {
+    while (!isSessionIdle()) {
+        vm->tick(1, 2000);
+        if (vm->isRunning())
+            delay(1);
+    }
+    if (!startEvaluation(chunk))
+        return false;
+    while (vm->isRunning()) {
+        vm->tick(256, 2000);
+        if (vm->isRunning() && vm->main_finished && vm->call_stack.empty())
+            break;
+        if (vm->isRunning())
+            delay(1);
+    }
+    if (vm->runtime_error) {
+        vm->stack_pointer = 0;
+        vm->call_stack.clear();
+        vm->native_roots.clear();
+    }
+    return !vm->runtime_error;
 }
 
 void XenoLanguage::setPeripherals(XenoPeripherals* backend) {
@@ -88,6 +209,7 @@ void XenoLanguage::setPeripherals(XenoPeripherals* backend) {
     if (peripherals)
         peripherals->reset();
     peripherals = backend ? backend : owned_peripherals.get();
+    vm->storage = &storage;
     vm->peripherals = peripherals;
 }
 
@@ -98,6 +220,7 @@ bool XenoLanguage::begin(bool less_output) {
     if (peripherals)
         peripherals->reset();
     event_queue.clear();
+    vm->storage = &storage;
     vm->peripherals = peripherals;
     vm->memory_limit = memory_limit;
     vm->event_queue = &event_queue;
@@ -131,7 +254,8 @@ bool XenoLanguage::begin(bool less_output) {
 }
 
 void XenoLanguage::finishIfStopped() {
-    if (!vm->isRunning()) {
+    if (!vm->isRunning() && session_source.isEmpty()) {
+        storage.reset();
         gpio_events.reset();
         if (peripherals)
             peripherals->reset();
@@ -221,6 +345,7 @@ void XenoLanguage::step() {
 }
 
 void XenoLanguage::stop() {
+    storage.reset();
     gpio_events.reset();
     if (peripherals)
         peripherals->reset();

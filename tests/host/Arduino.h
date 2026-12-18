@@ -9,6 +9,11 @@
 #include <sstream>
 #include <iomanip>
 #include <type_traits>
+#include <functional>
+#ifdef XENO_HOST_REAL_CLOCK
+#include <chrono>
+#include <thread>
+#endif
 using std::min;
 using std::max;
 class String {
@@ -46,16 +51,20 @@ class String {
 };
 struct HostSerial {
     std::string output;
+    bool capture = true;
+    std::function<void(const String&)> writer;
+    std::function<int()> available_callback, read_callback;
     std::string input;
     size_t input_pos = 0;
-    template<class T> void print(T v) { output+=String(v).c_str(); }
-    void print(const String& v) { output+=v.c_str(); }
-    void print(float v,int digits) { output+=String(v,digits).c_str(); }
-    template<class T> void println(T v) { print(v); output+='\n'; }
-    void println(float v,int digits) { print(v,digits); output+='\n'; }
-    void println() { output+='\n'; }
-    int available() { return input.size() - input_pos; }
-    int read() { return available() ? static_cast<unsigned char>(input[input_pos++]) : -1; }
+    template<class T> void print(T v) { print(String(v)); }
+    void print(const String& v) { if(capture) output.append(v.c_str(),v.length()); if(writer) writer(v); }
+    void print(float v,int digits) { print(String(v,digits)); }
+    template<class T> void println(T v) { print(v); print("\n"); }
+    void println(float v,int digits) { print(v,digits); print("\n"); }
+    void println() { print("\n"); }
+    int available() { return available_callback ? available_callback() : input.size() - input_pos; }
+    int peek() { return input_pos<input.size()?static_cast<unsigned char>(input[input_pos]):-1; }
+    int read() { return read_callback ? read_callback() : (available() ? static_cast<unsigned char>(input[input_pos++]) : -1); }
     String readString() { return ""; }
 };
 extern HostSerial Serial;
@@ -66,6 +75,13 @@ inline void digitalWrite(int,int) {}
 inline int digitalRead(int) { return 0; }
 inline int analogRead(int) { return 0; }
 inline void analogWrite(int,int) {}
+#ifdef XENO_HOST_REAL_CLOCK
+inline void delay(unsigned long ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+inline unsigned long micros() { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+inline unsigned long millis() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+#else
 inline void delay(unsigned long) {}
 inline unsigned long micros() { static unsigned long now=0; return now+=10; }
 inline unsigned long millis() { static unsigned long now=0; return now+=100; }
+
+#endif

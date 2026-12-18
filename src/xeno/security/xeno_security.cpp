@@ -70,7 +70,7 @@ bool XenoSecurity::verifyBytecode(const std::vector<XenoInstruction>& bytecode, 
         const XenoInstruction& instr = bytecode[i];
 
         // Accept core, user-function and registered native-call instructions.
-        if (instr.opcode > OP_TO_BOOL && instr.opcode != 255) {
+        if (instr.opcode > OP_FIELD_SET && instr.opcode != 255) {
             Serial.print("SECURITY: Invalid opcode at instruction ");
             Serial.println(i);
             return false;
@@ -85,7 +85,8 @@ bool XenoSecurity::verifyBytecode(const std::vector<XenoInstruction>& bytecode, 
         }
 
         if (instr.opcode == OP_PRINT || instr.opcode == OP_STORE || instr.opcode == OP_LOAD || instr.opcode == OP_PUSH_STRING ||
-            instr.opcode == OP_INPUT || instr.opcode == OP_CALL || instr.opcode == OP_NATIVE_CALL) {
+            instr.opcode == OP_INPUT || instr.opcode == OP_CALL || instr.opcode == OP_NATIVE_CALL ||
+            instr.opcode == OP_PUSH_VALUE || instr.opcode == OP_FIELD_GET || instr.opcode == OP_FIELD_SET) {
             if (instr.arg1 >= strings.size()) {
                 Serial.print("SECURITY: Invalid string index at instruction ");
                 Serial.println(i);

@@ -11,6 +11,7 @@
 
 // Native extensions receive values, never VM stack or instruction pointers.
 class XenoPeripherals;
+class XenoStorage;
 struct XenoNativeContext {
     std::vector<std::vector<XenoValue>>& arrays;
     const std::vector<uint8_t>& allowed_pins;
@@ -27,6 +28,12 @@ struct XenoNativeContext {
     std::function<bool(int, int32_t, int)> watch_gpio;
     std::function<bool(int)> unwatch_gpio;
     std::function<uint32_t()> milliseconds;
+    std::vector<std::vector<uint8_t>>& buffers;
+    std::vector<XenoRecord>& records;
+    std::function<XenoValue(size_t)> make_buffer;
+    std::function<XenoValue()> make_record;
+    XenoStorage* storage;
+    size_t max_string_length;
 };
 
 struct XenoNativeFunction {
@@ -48,6 +55,10 @@ XenoLibrary xenoArraysLibrary();
 XenoLibrary xenoGPIOLibrary();
 XenoLibrary xenoTimeLibrary();
 XenoLibrary xenoEventsLibrary();
+XenoLibrary xenoTypesLibrary();
+XenoLibrary xenoBytesLibrary();
+XenoLibrary xenoRecordsLibrary();
+XenoLibrary xenoStringsLibrary();
 bool xenoMatchesType(XenoDataType expected, XenoDataType actual);
 
 #endif  // SRC_XENO_LIBRARIES_XENO_LIBRARY_H_

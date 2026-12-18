@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "../debug/xeno_debug_tools.h"
+#include "../runtime/xeno_types.h"
 
 // ------------------------------------------------------------------
 // Инициализация диспетчерской таблицы
@@ -35,6 +36,10 @@ void XenoVM::initializeDispatchTable() {
     dispatch_table[OP_SC_AND] = &XenoVM::handleSHORT_CIRCUIT;
     dispatch_table[OP_SC_OR] = &XenoVM::handleSHORT_CIRCUIT;
     dispatch_table[OP_TO_BOOL] = &XenoVM::handleSHORT_CIRCUIT;
+    dispatch_table[OP_PUSH_VALUE] = &XenoVM::handleVALUE;
+    dispatch_table[OP_CAST] = &XenoVM::handleVALUE;
+    dispatch_table[OP_FIELD_GET] = &XenoVM::handleFIELD;
+    dispatch_table[OP_FIELD_SET] = &XenoVM::handleFIELD;
     dispatch_table[OP_NOP] = &XenoVM::handleNOP;
     dispatch_table[OP_PRINT] = &XenoVM::handlePRINT;
     dispatch_table[OP_LED_ON] = &XenoVM::handleLED_ON;
@@ -113,6 +118,7 @@ void XenoVM::resetState() {
     event_handlers.clear();
     live_arrays.clear();
     live_strings.clear();
+    program_strings.clear();
     memory_peak = 0;
     transient_bytes = 0;
     next_timer = 1;
@@ -126,6 +132,10 @@ void XenoVM::resetState() {
     variables.clear();
     string_lookup.clear();
     arrays.clear();
+    buffers.clear();
+    records.clear();
+    live_buffers.clear();
+    live_records.clear();
     call_stack.clear();
     function_table.clear();
 }
@@ -152,6 +162,18 @@ String XenoVM::convertToString(const XenoValue& val) {
             return val.bool_val ? "true" : "false";
         case TYPE_ARRAY:
             return "[array]";
+        case TYPE_BUFFER:
+            return "[buffer]";
+        case TYPE_OBJECT:
+            return "[record]";
+        case TYPE_NULL:
+            return "null";
+        case TYPE_VOID:
+            return "void";
+        case TYPE_INT64:
+        case TYPE_UINT64:
+        case TYPE_DOUBLE:
+            return xenoNumberString(val);
         default:
             return String();
     }
@@ -458,6 +480,19 @@ XenoValue XenoVM::performPower(const XenoValue& a, const XenoValue& b) {
 }
 
 bool XenoVM::performComparison(const XenoValue& a, const XenoValue& b, uint8_t op) {
+    if (xenoNumeric(a.type) && xenoNumeric(b.type) && (xenoWide(a.type) || xenoWide(b.type))) {
+        XenoValue result;
+        String error;
+        if (!xenoNumericOp(a, b, op, result, error)) {
+            fail(error.c_str());
+            return false;
+        }
+        return result.bool_val;
+    }
+    if (a.type == TYPE_NULL || b.type == TYPE_NULL)
+        return op == OP_EQ ? a.type == b.type : op == OP_NEQ && a.type != b.type;
+    if (a.type == b.type && (a.type == TYPE_BUFFER || a.type == TYPE_OBJECT || a.type == TYPE_ARRAY))
+        return op == OP_EQ ? a.object_index == b.object_index : op == OP_NEQ && a.object_index != b.object_index;
     if (a.type != b.type) {
         if (bothNumeric(a, b)) {
             float a_val = toFloat(a);
@@ -592,7 +627,7 @@ uint16_t XenoVM::addString(const String& str) {
     }
 
     for (size_t i = 0; i < string_table.size(); ++i) {
-        if ((i < static_strings || live_strings[i]) && string_table[i] == safe_str) {
+        if (live_strings[i] && string_table[i] == safe_str) {
             string_lookup[safe_str] = i;
             return i;
         }
@@ -607,7 +642,7 @@ uint16_t XenoVM::addString(const String& str) {
 
     if (!checkMemory(2 * str.length() + sizeof(String) * (string_table.capacity() + 2) + 256))
         return 0;
-    for (size_t i = static_strings; i < string_table.size(); ++i) {
+    for (size_t i = 0; i < string_table.size(); ++i) {
         if (!live_strings[i]) {
             string_table[i] = safe_str;
             live_strings[i] = true;
@@ -617,6 +652,7 @@ uint16_t XenoVM::addString(const String& str) {
     }
     string_table.push_back(safe_str);
     live_strings.push_back(true);
+    program_strings.push_back(false);
     uint16_t new_index = string_table.size() - 1;
     string_lookup[safe_str] = new_index;
     return new_index;
@@ -763,6 +799,16 @@ void XenoVM::handleBINARY_OP(const XenoInstruction& instr) {
     if (!PopTwo(a, b))
         return;
     native_roots = {a, b};
+    if ((xenoWide(a.type) || xenoWide(b.type)) && a.type != TYPE_STRING && b.type != TYPE_STRING) {
+        XenoValue result;
+        String error;
+        if (!xenoNumericOp(a, b, instr.opcode, result, error))
+            fail(error.c_str());
+        else
+            Push(result);
+        native_roots.clear();
+        return;
+    }
     if (!(instr.opcode == OP_ADD && (a.type == TYPE_STRING || b.type == TYPE_STRING)) && !bothNumeric(a, b)) {
         Serial.println("ERROR: Numeric operands required");
         runtime_error = true;
@@ -851,7 +897,7 @@ void XenoVM::handleGTE(const XenoInstruction& instr) {
 
 void XenoVM::handlePRINT_NUM(const XenoInstruction& instr) {
     XenoValue val;
-    if (!Peek(val))
+    if (!Pop(val))
         return;
     switch (val.type) {
         case TYPE_INT:
@@ -868,6 +914,9 @@ void XenoVM::handlePRINT_NUM(const XenoInstruction& instr) {
             break;
         case TYPE_ARRAY:
             Serial.println("[array]");
+            break;
+        default:
+            Serial.println(convertToString(val));
             break;
     }
 }
@@ -958,6 +1007,7 @@ void XenoVM::handleJUMP_IF(const XenoInstruction& instr) {
             break;
     }
 
+    condition = truthy(condition_val);
     if (!condition && instr.arg1 < program.size()) {
         program_counter = instr.arg1;
     }
@@ -989,7 +1039,18 @@ bool XenoVM::truthy(const XenoValue& value) const {
         case TYPE_STRING:
             return value.string_index < string_table.size() && !string_table[value.string_index].isEmpty();
         case TYPE_ARRAY:
+        case TYPE_BUFFER:
+        case TYPE_OBJECT:
             return true;
+        case TYPE_INT64:
+            return value.int64_val != 0;
+        case TYPE_UINT64:
+            return value.uint64_val != 0;
+        case TYPE_DOUBLE:
+            return value.double_val != 0;
+        case TYPE_NULL:
+        case TYPE_VOID:
+            return false;
         default:
             return false;
     }
@@ -1120,13 +1181,25 @@ void XenoVM::handleNOT(const XenoInstruction& instr) {
             ba = true;
             break;
     }
-    stack[stack_pointer - 1] = XenoValue::makeBool(!ba);
+    stack[stack_pointer - 1] = XenoValue::makeBool(!truthy(a));
 }
 
 void XenoVM::handleNEG(const XenoInstruction& instr) {
     XenoValue a;
     if (!Peek(a))
         return;
+    if (a.type == TYPE_INT64) {
+        if (a.int64_val == INT64_MIN) {
+            fail("int64 negation overflow");
+            return;
+        }
+        stack[stack_pointer - 1] = XenoValue::makeInt64(-a.int64_val);
+        return;
+    }
+    if (a.type == TYPE_DOUBLE) {
+        stack[stack_pointer - 1] = XenoValue::makeDouble(-a.double_val);
+        return;
+    }
     if (a.type == TYPE_INT) {
         if (a.int_val == std::numeric_limits<int32_t>::min()) {
             runtime_error = true;
@@ -1389,7 +1462,21 @@ void XenoVM::handleNATIVE_CALL(const XenoInstruction& instr) {
                               [this](size_t bytes) { return checkMemory(bytes); },
                               watch_gpio,
                               unwatch_gpio,
-                              clock_ms};
+                              clock_ms,
+                              buffers,
+                              records,
+                              [this](size_t size) {
+                                  XenoValue value = makeBuffer(size);
+                                  native_roots.push_back(value);
+                                  return value;
+                              },
+                              [this]() {
+                                  XenoValue value = makeRecord();
+                                  native_roots.push_back(value);
+                                  return value;
+                              },
+                              storage,
+                              security_config.getMaxStringLength()};
     XenoValue result;
     String error;
     if (!function.invoke(context, args, result, error) || !xenoMatchesType(function.result_type, result.type)) {
@@ -1401,7 +1488,10 @@ void XenoVM::handleNATIVE_CALL(const XenoInstruction& instr) {
     }
     if ((result.type == TYPE_STRING && result.string_index >= string_table.size()) ||
         (result.type == TYPE_ARRAY && result.array_index >= arrays.size()) ||
-        (result.type == TYPE_FLOAT && !std::isfinite(result.float_val))) {
+        (result.type == TYPE_FLOAT && !std::isfinite(result.float_val)) ||
+        (result.type == TYPE_DOUBLE && !std::isfinite(result.double_val)) ||
+        (result.type == TYPE_BUFFER && result.object_index >= buffers.size()) ||
+        (result.type == TYPE_OBJECT && result.object_index >= records.size())) {
         Serial.println("ERROR: Invalid native result");
         runtime_error = true;
         running = false;
@@ -1462,6 +1552,7 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
         return;
     CallFrame frame;
     frame.return_address = return_address;
+    frame.result_type = funcInfo.result_type;
 
     // Извлекаем аргументы
     std::vector<XenoValue> args(funcInfo.arity);
@@ -1471,7 +1562,14 @@ void XenoVM::handleCALL(const XenoInstruction& instr) {
             running = false;
             return;
         }
-        args[i] = val;
+        XenoValue converted;
+        String error;
+        if (!xenoMatchesType(funcInfo.parameter_types[i], val.type) ||
+            !xenoCast(val, funcInfo.parameter_types[i], converted, error)) {
+            fail("Function argument type mismatch");
+            return;
+        }
+        args[i] = converted;
     }
 
     frame.stack_base = stack_pointer;
@@ -1504,6 +1602,22 @@ void XenoVM::handleRETURN(const XenoInstruction& instr) {
         }
     }
 
+    XenoDataType expected = call_stack.back().result_type;
+    if (expected == TYPE_VOID) {
+        if (instr.arg1) {
+            fail("void function returned a value");
+            return;
+        }
+        result = XenoValue::makeNull();
+    } else if (expected != TYPE_ANY) {
+        XenoValue converted;
+        String error;
+        if (!instr.arg1 || !xenoMatchesType(expected, result.type) || !xenoCast(result, expected, converted, error)) {
+            fail("Function return type mismatch or missing return");
+            return;
+        }
+        result = converted;
+    }
     // Восстанавливаем кадр
     CallFrame frame = std::move(call_stack.back());
     call_stack.pop_back();
@@ -1577,6 +1691,7 @@ void XenoVM::loadProgram(const std::vector<XenoInstruction>& bytecode, const std
     string_table = validated_strings;
     static_strings = string_table.size();
     live_strings.assign(static_strings, true);
+    program_strings.assign(static_strings, true);
 
     for (size_t i = 0; i < string_table.size(); ++i) {
         string_lookup[string_table[i]] = i;
@@ -1675,6 +1790,10 @@ void XenoVM::stop() {
     collectGarbage();
     std::vector<std::vector<XenoValue>>().swap(arrays);
     std::vector<bool>().swap(live_arrays);
+    std::vector<std::vector<uint8_t>>().swap(buffers);
+    std::vector<XenoRecord>().swap(records);
+    std::vector<bool>().swap(live_buffers);
+    std::vector<bool>().swap(live_records);
     std::vector<CallFrame>().swap(call_stack);
     std::vector<Timer>().swap(timers);
 }

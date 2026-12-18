@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "../debug/xeno_debug_tools.h"
+#include "../runtime/xeno_types.h"
 
 const XenoCompiler::SimpleCommand XenoCompiler::simple_commands[] = {{"pop", OP_POP},
                                                                      {"add", OP_ADD},
@@ -38,13 +39,13 @@ const size_t XenoCompiler::simple_commands_count = sizeof(simple_commands) / siz
 // Вспомогательные функции для проверки типов (без изменений)
 // ------------------------------------------------------------------
 static inline bool isNumericType(XenoDataType t) {
-    return t == TYPE_INT || t == TYPE_FLOAT || t == TYPE_ANY;
+    return xenoNumeric(t) || t == TYPE_ANY;
 }
 
 static inline bool isCompatibleForAssignment(XenoDataType varType, XenoDataType exprType) {
     if (varType == TYPE_ANY || exprType == TYPE_ANY || varType == exprType)
         return true;
-    if (varType == TYPE_FLOAT && exprType == TYPE_INT)
+    if (xenoMatchesType(varType, exprType))
         return true;
     return false;
 }
@@ -64,6 +65,12 @@ static XenoDataType getBinaryResultType(XenoDataType left, XenoDataType right, u
         return TYPE_ANY;
     }
     if (isNumericType(left) && isNumericType(right)) {
+        if (left == TYPE_DOUBLE || right == TYPE_DOUBLE)
+            return TYPE_DOUBLE;
+        if (left == TYPE_UINT64 || right == TYPE_UINT64)
+            return TYPE_UINT64;
+        if (left == TYPE_INT64 || right == TYPE_INT64)
+            return TYPE_INT64;
         if (left == TYPE_FLOAT || right == TYPE_FLOAT) {
             return TYPE_FLOAT;
         } else {
@@ -102,7 +109,7 @@ static bool isValidBinaryOp(XenoDataType left, XenoDataType right, uint8_t opcod
         return isNumericType(left) && isNumericType(right);
     }
     if (opcode == OP_MOD) {
-        return left == TYPE_INT && right == TYPE_INT;
+        return isNumericType(left) && isNumericType(right);
     }
     return false;
 }
@@ -180,6 +187,12 @@ void XenoCompiler::compile(const String& source_code) {
     inside_function_declaration = false;
     current_output = &bytecode;
     compile_error = false;
+    for (size_t i = 0; i < source_code.length(); ++i)
+        if (source_code[i] == 0) {
+            Serial.println("ERROR: NUL byte in source; use an escaped string literal");
+            compile_error = true;
+            return;
+        }
     imported_files.clear();  // очищаем список импортированных при новой компиляции
     import_depth = 0;
 
@@ -541,6 +554,9 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             emitInstruction(OP_TO_BOOL);
             (*current_output)[short_jumps.back()].arg1 = getCurrentAddress();
             short_jumps.pop_back();
+        } else if (token == "null") {
+            emitInstruction(OP_PUSH_VALUE, addString("null"), TYPE_NULL);
+            typeStack.push(TYPE_NULL);
         } else if (isInteger(token)) {
             int32_t value = token.toInt();
             emitInstruction(OP_PUSH, static_cast<uint32_t>(value));
@@ -556,7 +572,11 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             emitInstruction(OP_PUSH_BOOL, bval);
             typeStack.push(TYPE_BOOL);
         } else if (isQuotedString(token)) {
-            String str = token.substring(1, token.length() - 1);
+            String str;
+            if (!xenoDecodeString(token, str)) {
+                compile_error = true;
+                return TYPE_ANY;
+            }
             if (!validateString(str))
                 str = "";
             int str_id = addString(str);
@@ -592,8 +612,34 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             }
             emitInstruction(OP_NEG);
             typeStack.push(operand);
+        } else if ([&]() {
+                       XenoValue value;
+                       return xenoParseNumber(token, value);
+                   }()) {
+            XenoValue value;
+            xenoParseNumber(token, value);
+            emitInstruction(OP_PUSH_VALUE, addString(token), value.type);
+            typeStack.push(value.type);
         } else if (isValidVariable(token)) {
             auto it = variable_map.find(token);
+            if (it == variable_map.end() && token.indexOf('.') > 0) {
+                int dot = token.indexOf('.');
+                String root = resolveName(token.substring(0, dot));
+                auto base = variable_map.find(root);
+                if (base != variable_map.end() && (base->second.type == TYPE_OBJECT || base->second.type == TYPE_ANY)) {
+                    emitInstruction(OP_LOAD, getVariableIndex(root));
+                    int start = dot + 1;
+                    while (start < token.length()) {
+                        int end = token.indexOf('.', start);
+                        if (end < 0)
+                            end = token.length();
+                        emitInstruction(OP_FIELD_GET, addString(token.substring(start, end)));
+                        start = end + 1;
+                    }
+                    typeStack.push(TYPE_ANY);
+                    continue;
+                }
+            }
             if (it == variable_map.end()) {
                 Serial.print("ERROR: Variable '");
                 Serial.print(token);
@@ -718,12 +764,16 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
                     compile_error = true;
                     return TYPE_ANY;
                 }
-                for (int i = 0; i < funcInfo.arity; ++i) {
+                for (int i = funcInfo.arity; i > 0; --i) {
+                    if (!xenoMatchesType(funcInfo.parameter_types[i - 1], typeStack.top())) {
+                        compile_error = true;
+                        return TYPE_ANY;
+                    }
                     typeStack.pop();
                 }
                 int funcNameIndex = addString(funcName);
                 emitInstruction(OP_CALL, funcNameIndex);
-                typeStack.push(TYPE_ANY);
+                typeStack.push(funcInfo.result_type == TYPE_VOID ? TYPE_NULL : funcInfo.result_type);
             } else if (!function_processed) {
                 Serial.print("ERROR: Unknown operator in expression: ");
                 Serial.println(token);
@@ -756,7 +806,29 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
     }
     String var_name = args.substring(0, space);
     String expression = args.substring(space + 1);
+    XenoDataType declared_type = TYPE_ANY;
+    int colon = var_name.indexOf(':');
+    if (colon >= 0) {
+        String type_name = var_name.substring(colon + 1);
+        if (!xenoParseType(type_name, declared_type) || declared_type == TYPE_VOID) {
+            compile_error = true;
+            return;
+        }
+        var_name = var_name.substring(0, colon);
+    }
     var_name.trim();
+    if (var_name.indexOf('.') > 0) {
+        int dot = var_name.indexOf('.');
+        String root = resolveName(var_name.substring(0, dot));
+        auto base = variable_map.find(root);
+        if (base != variable_map.end() && (base->second.type == TYPE_OBJECT || base->second.type == TYPE_ANY)) {
+            int last = var_name.lastIndexOf('.');
+            compileExpression(var_name.substring(0, last));
+            compileExpression(expression);
+            emitInstruction(OP_FIELD_SET, addString(var_name.substring(last + 1)));
+            return;
+        }
+    }
     if (!inside_function_declaration)
         var_name = qualifyName(var_name);
     expression.trim();
@@ -782,6 +854,14 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
     XenoDataType exprType = compileExpressionWithType(expression);
     if (compile_error)
         return;
+    if (declared_type != TYPE_ANY) {
+        if (!xenoMatchesType(declared_type, exprType)) {
+            compile_error = true;
+            return;
+        }
+        emitInstruction(OP_CAST, declared_type);
+        exprType = declared_type;
+    }
 
     auto it = variable_map.find(var_name);
     bool var_exists =
@@ -807,9 +887,8 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
             compile_error = true;
             return;
         }
-        if (varType == TYPE_FLOAT && exprType == TYPE_INT) {
-            emitInstruction(OP_CONVERT_TO_FLOAT);
-        }
+        if (varType != TYPE_ANY && varType != exprType)
+            emitInstruction(OP_CAST, varType);
     } else {
         variable_map[var_name] = createValueFromString("0", varType);
     }
@@ -1082,6 +1161,10 @@ String XenoCompiler::cleanLine(const String& line) {
     String cleaned = line;
     bool quoted = false;
     for (size_t i = 0; i < cleaned.length(); ++i) {
+        if (quoted && cleaned[i] == '\\' && i + 1 < cleaned.length()) {
+            ++i;
+            continue;
+        }
         if (cleaned[i] == '"')
             quoted = !quoted;
         if (!quoted && cleaned[i] == '/' && i + 1 < cleaned.length() && cleaned[i + 1] == '/') {
@@ -1241,7 +1324,10 @@ std::vector<String> XenoCompiler::infixToPostfix(const std::vector<String>& toke
         String token = tokens[pos++];
         if (isValidVariable(token) && !isBool(token))
             token = resolveName(token);
-        if (token == "-" && pos < tokens.size() && isInteger("-" + tokens[pos])) {
+        if (token == "-" && pos < tokens.size() && [&]() {
+                XenoValue v;
+                return xenoParseNumber("-" + tokens[pos], v);
+            }()) {
             output.push_back("-" + tokens[pos++]);
         } else if (token == "-" || token == "!") {
             parse(7, depth + 1);
@@ -1275,7 +1361,11 @@ std::vector<String> XenoCompiler::infixToPostfix(const std::vector<String>& toke
                 return;
             }
             output.push_back("CALL:" + token);
-        } else if (isInteger(token) || isFloat(token) || isBool(token) || isQuotedString(token) || isValidVariable(token)) {
+        } else if (isInteger(token) || isFloat(token) || isBool(token) || isQuotedString(token) || isValidVariable(token) ||
+                   [&]() {
+                       XenoValue v;
+                       return xenoParseNumber(token, v);
+                   }()) {
             output.push_back(token);
         } else {
             fail();
@@ -1316,6 +1406,15 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
     for (size_t i = 0; i < expr.length(); ++i) {
         char c = expr[i];
 
+        if (inQuotes && c == '\\') {
+            currentToken += c;
+            if (i + 1 >= expr.length()) {
+                compile_error = true;
+                break;
+            }
+            currentToken += expr[++i];
+            continue;
+        }
         if (c == '"') {
             if (inQuotes) {
                 currentToken += c;
@@ -1359,6 +1458,12 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
             }
         }
 
+        if ((c == '+' || c == '-') && !currentToken.isEmpty() &&
+            (isdigit(static_cast<unsigned char>(currentToken[0])) || currentToken[0] == '.') &&
+            (currentToken.endsWith("e") || currentToken.endsWith("E"))) {
+            currentToken += c;
+            continue;
+        }
         if (c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '^' || c == '<' || c == '>' || c == '(' ||
             c == ')' || c == '!' || c == '[' || c == ']' || c == ',') {
             if (!currentToken.isEmpty()) {
@@ -1389,7 +1494,22 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
 void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number) {
     int openParen = args.indexOf('(');
     int closeParen = args.lastIndexOf(')');
-    if (openParen <= 0 || closeParen <= openParen || closeParen != args.length() - 1) {
+    XenoDataType return_type = TYPE_ANY;
+    String tail = closeParen < 0 ? "" : args.substring(closeParen + 1);
+    tail.trim();
+    if (!tail.isEmpty()) {
+        if (!tail.startsWith(":")) {
+            compile_error = true;
+            return;
+        }
+        tail = tail.substring(1);
+        tail.trim();
+        if (!xenoParseType(tail, return_type)) {
+            compile_error = true;
+            return;
+        }
+    }
+    if (openParen <= 0 || closeParen <= openParen) {
         Serial.print("ERROR: Invalid function declaration at line ");
         Serial.println(line_number);
         compile_error = true;
@@ -1425,6 +1545,7 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     String paramsStr = args.substring(openParen + 1, closeParen);
     paramsStr.trim();
     std::vector<String> parameters;
+    std::vector<XenoDataType> parameter_types;
     if (paramsStr.endsWith(",")) {
         Serial.println("ERROR: Empty parameter");
         compile_error = true;
@@ -1443,6 +1564,18 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
                 start = paramsStr.length();
             }
             param.trim();
+            XenoDataType parameter_type = TYPE_ANY;
+            int colon = param.indexOf(':');
+            if (colon >= 0) {
+                String type_name = param.substring(colon + 1);
+                type_name.trim();
+                if (!xenoParseType(type_name, parameter_type) || parameter_type == TYPE_VOID) {
+                    compile_error = true;
+                    return;
+                }
+                param = param.substring(0, colon);
+                param.trim();
+            }
             if (param.isEmpty()) {
                 Serial.println("ERROR: Empty parameter");
                 compile_error = true;
@@ -1468,6 +1601,7 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
                     }
                 }
                 parameters.push_back(param);
+                parameter_types.push_back(parameter_type);
             }
         }
     }
@@ -1475,6 +1609,8 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     FunctionInfo funcInfo;
     funcInfo.name = funcName;
     funcInfo.parameters = parameters;
+    funcInfo.parameter_types = parameter_types;
+    funcInfo.result_type = return_type;
     funcInfo.arity = parameters.size();
     funcInfo.address = collecting_signatures ? -1 : -2;
 
@@ -1494,7 +1630,7 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     for (const String& param : parameters) {
         is_array.erase(param);
         variable_map[param] = XenoValue();
-        variable_map[param].type = TYPE_ANY;
+        variable_map[param].type = parameter_types[&param - parameters.data()];
     }
 }
 
@@ -1602,9 +1738,12 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             return;
         } else if (command == "return") {
             if (!args.isEmpty()) {
-                compileExpression(args);
-                if (compile_error)
+                XenoDataType result_type = compileExpressionWithType(args);
+                if (compile_error || pending_function.result_type == TYPE_VOID ||
+                    !xenoMatchesType(pending_function.result_type, result_type)) {
+                    compile_error = true;
                     return;
+                }
             }
             emitInstruction(OP_RETURN, args.isEmpty() ? 0 : 1);
             return;
@@ -1685,12 +1824,16 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
     }
 
     if (command == "print") {
+        if (args.startsWith("= ")) {
+            compileExpression(args.substring(2));
+            emitInstruction(OP_PRINT_NUM);
+            return;
+        }
         String text = args;
         String var_name = resolveName(extractVariableName(text));
         if (!var_name.isEmpty()) {
             if (isValidVariable(var_name)) {
-                int var_index = getVariableIndex(var_name);
-                emitInstruction(OP_LOAD, var_index);
+                compileExpression(var_name);
                 emitInstruction(OP_PRINT_NUM);
             } else {
                 Serial.print("ERROR: Invalid variable name in print at line ");
@@ -1699,7 +1842,12 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             }
         } else {
             if (text.startsWith("\"") && text.endsWith("\"")) {
-                text = text.substring(1, text.length() - 1);
+                String decoded;
+                if (!xenoDecodeString(text, decoded)) {
+                    compile_error = true;
+                    return;
+                }
+                text = decoded;
             }
             if (!validateString(text)) {
                 text = "";

@@ -18,6 +18,8 @@
 
 #include <vector>
 
+#include "../runtime/xeno_types.h"
+
 void Debugger::disassemble(const std::vector<XenoInstruction>& instructions, const std::vector<String>& string_table,
                            const String& title, bool show_string_table) {
     Serial.println("=== " + title + " ===");
@@ -239,6 +241,24 @@ void Debugger::printInstruction(size_t index, const XenoInstruction& instr, cons
             hasArg = true;
             break;
 
+        case OP_PUSH_VALUE:
+            Serial.print("PUSH_VALUE ");
+            Serial.print(xenoTypeName(static_cast<XenoDataType>(instr.arg2)));
+            Serial.print(" ");
+            printStringArg(instr.arg1, string_table, false);
+            hasArg = true;
+            break;
+        case OP_CAST:
+            Serial.print("CAST ");
+            Serial.print(xenoTypeName(static_cast<XenoDataType>(instr.arg1)));
+            hasArg = true;
+            break;
+        case OP_FIELD_GET:
+        case OP_FIELD_SET:
+            Serial.print(instr.opcode == OP_FIELD_GET ? "FIELD_GET " : "FIELD_SET ");
+            printStringArg(instr.arg1, string_table, false);
+            hasArg = true;
+            break;
         case OP_NATIVE_CALL:
             Serial.print("NATIVE_CALL ");
             printStringArg(instr.arg1, string_table, false);

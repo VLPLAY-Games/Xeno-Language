@@ -16,7 +16,7 @@
 
 #include "xeno_common.h"
 
-XenoValue::XenoValue() : type(TYPE_INT), int_val(0) {}
+XenoValue::XenoValue() : type(TYPE_INT), uint64_val(0) {}
 
 XenoValue XenoValue::makeInt(int32_t val) {
     XenoValue v;
@@ -54,3 +54,33 @@ XenoValue XenoValue::makeArray(uint16_t arr_idx) {
 }
 
 XenoInstruction::XenoInstruction(uint8_t op, uint32_t a1, uint16_t a2) : opcode(op), arg1(a1), arg2(a2) {}
+
+XenoValue XenoValue::makeNull() {
+    XenoValue v;
+    v.type = TYPE_NULL;
+    return v;
+}
+XenoValue XenoValue::makeInt64(int64_t value) {
+    XenoValue v;
+    v.type = TYPE_INT64;
+    v.int64_val = value;
+    return v;
+}
+XenoValue XenoValue::makeUInt64(uint64_t value) {
+    XenoValue v;
+    v.type = TYPE_UINT64;
+    v.uint64_val = value;
+    return v;
+}
+XenoValue XenoValue::makeDouble(double value) {
+    XenoValue v;
+    v.type = TYPE_DOUBLE;
+    v.double_val = value;
+    return v;
+}
+XenoValue XenoValue::makeObject(XenoDataType type, uint16_t index) {
+    XenoValue v;
+    v.type = type;
+    v.object_index = index;
+    return v;
+}

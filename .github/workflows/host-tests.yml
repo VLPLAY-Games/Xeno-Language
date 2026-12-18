@@ -9,3 +9,5 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1
       - run: python3 -m unittest discover -s tests/hardware -p 'test_*.py'
+      - run: tools/build-cli.sh
+      - run: python3 -m unittest discover -s tests -p 'test_cli.py'

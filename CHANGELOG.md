@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.2.0 — 2026-12-18
+## 1.0.0 — 2026-12-18
+
+- Add int64/uint64/double literals, checked arithmetic/conversions, null, void results and function/variable type annotations.
+- Add GC-managed buffers and dynamic/typed records, field syntax, binary packing and UTF-8 string operations.
+- Add rooted filesystem operations, typed Preferences/NVS storage and opt-in physical light/deep sleep.
+- Add native host CLI and persistent REPL without replaying prior side effects, plus nonblocking Serial REPL.
+- Add data/storage/session regressions, CLI end-to-end checks and ESP32 storage/Serial examples.
+
+### Изменения runtime и стандартных библиотек
 
 - Fix recursive/mutually recursive functions, forward calls, local scopes, frame stack boundaries and relocated control-flow targets.
 - Fix comparisons, math expression parsing, argument counts, import resolution and API error results.

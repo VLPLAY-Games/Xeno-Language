@@ -132,12 +132,12 @@ void runRuntimeTests() {
     }
     {
         XenoLanguage xeno;
-        require(xeno.setMemoryLimit(20000), "memory limit");
+        require(xeno.setMemoryLimit(32000), "memory limit");
         require(xeno.setMaxInstructions(1000000), "instruction limit");
         require(xeno.compile("for i = 1 to 1000\narray new scratch 512\nendfor") && xeno.begin(), "gc begin");
         while (xeno.isRunning()) xeno.tick(1000, 100000);
-        require(!xeno.hasError() && xeno.getMemoryUsage() <= 20000, "unreachable arrays reclaimed");
-        xeno.stop(); require(xeno.getMemoryUsage() < 20000, "stop releases roots");
+        require(!xeno.hasError() && xeno.getMemoryUsage() <= 32000, "unreachable arrays reclaimed");
+        xeno.stop(); require(xeno.getMemoryUsage() < 32000, "stop releases roots");
         require(xeno.setMemoryLimit(4096), "low memory setting");
         require(xeno.compile("array new a 1024"), "low memory compile");
         require(!xeno.begin() || (xeno.tick(1000, 100000), xeno.hasError()), "memory quota enforced");

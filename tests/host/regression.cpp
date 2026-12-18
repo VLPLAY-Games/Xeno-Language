@@ -4,7 +4,9 @@
 #include "XenoLanguage.h"
 HostSerial Serial;
 void runRuntimeTests();
+void runDataTests();
 int main() {
+    runDataTests();
     runRuntimeTests();
     int checks=0;
     auto expect = [&](const char* name, const String& source, const std::string& expected, fs::FS* fs=nullptr) {
