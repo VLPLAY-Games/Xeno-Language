@@ -1,0 +1,23 @@
+name: ESP32 cross builds
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ['3.0.7', '3.3.7']
+        board: [esp32, esp32c3, esp32s3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install pinned core
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@${{ matrix.core }} --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Compile every example
+        run: |
+          for sketch in examples/*/*.ino; do
+            arduino-cli compile --fqbn esp32:esp32:${{ matrix.board }} --library "$PWD" "$(dirname "$sketch")"
+          done

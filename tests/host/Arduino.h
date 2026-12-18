@@ -46,16 +46,20 @@ class String {
 };
 struct HostSerial {
     std::string output;
+    std::string input;
+    size_t input_pos = 0;
     template<class T> void print(T v) { output+=String(v).c_str(); }
     void print(const String& v) { output+=v.c_str(); }
     void print(float v,int digits) { output+=String(v,digits).c_str(); }
     template<class T> void println(T v) { print(v); output+='\n'; }
     void println(float v,int digits) { print(v,digits); output+='\n'; }
     void println() { output+='\n'; }
-    int available() { return 0; }
+    int available() { return input.size() - input_pos; }
+    int read() { return available() ? static_cast<unsigned char>(input[input_pos++]) : -1; }
     String readString() { return ""; }
 };
 extern HostSerial Serial;
+constexpr int RISING=1, FALLING=2, CHANGE=3;
 constexpr int INPUT=1, OUTPUT=3, INPUT_PULLUP=5, INPUT_PULLDOWN=9, HIGH=1, LOW=0;
 inline void pinMode(int,int) {}
 inline void digitalWrite(int,int) {}
@@ -63,4 +67,5 @@ inline int digitalRead(int) { return 0; }
 inline int analogRead(int) { return 0; }
 inline void analogWrite(int,int) {}
 inline void delay(unsigned long) {}
+inline unsigned long micros() { static unsigned long now=0; return now+=10; }
 inline unsigned long millis() { static unsigned long now=0; return now+=100; }

@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "xeno_debug_tools.h"
 
-void Debugger::disassemble(const std::vector<XenoInstruction>& instructions,
-                        const std::vector<String>& string_table,
-                        const String& title,
-                        bool show_string_table) {
+#include <vector>
+
+void Debugger::disassemble(const std::vector<XenoInstruction>& instructions, const std::vector<String>& string_table,
+                           const String& title, bool show_string_table) {
     Serial.println("=== " + title + " ===");
 
     if (show_string_table) {
@@ -41,8 +40,7 @@ void Debugger::disassemble(const std::vector<XenoInstruction>& instructions,
     }
 }
 
-void Debugger::printInstruction(size_t index, const XenoInstruction& instr,
-                            const std::vector<String>& string_table) {
+void Debugger::printInstruction(size_t index, const XenoInstruction& instr, const std::vector<String>& string_table) {
     Serial.print(index);
     Serial.print(": ");
 
@@ -50,41 +48,111 @@ void Debugger::printInstruction(size_t index, const XenoInstruction& instr,
     const char* mnemonic = nullptr;
 
     switch (instr.opcode) {
-        case OP_NOP: mnemonic = "NOP"; break;
-        case OP_POP: mnemonic = "POP"; break;
-        case OP_ADD: mnemonic = "ADD"; break;
-        case OP_SUB: mnemonic = "SUB"; break;
-        case OP_MUL: mnemonic = "MUL"; break;
-        case OP_DIV: mnemonic = "DIV"; break;
-        case OP_MOD: mnemonic = "MOD"; break;
-        case OP_ABS: mnemonic = "ABS"; break;
-        case OP_POW: mnemonic = "POW"; break;
-        case OP_MAX: mnemonic = "MAX"; break;
-        case OP_MIN: mnemonic = "MIN"; break;
-        case OP_SQRT: mnemonic = "SQRT"; break;
-        case OP_EQ: mnemonic = "EQ"; break;
-        case OP_NEQ: mnemonic = "NEQ"; break;
-        case OP_LT: mnemonic = "LT"; break;
-        case OP_GT: mnemonic = "GT"; break;
-        case OP_LTE: mnemonic = "LTE"; break;
-        case OP_GTE: mnemonic = "GTE"; break;
-        case OP_PRINT_NUM: mnemonic = "PRINT_NUM"; break;
-        case OP_SIN: mnemonic = "SIN"; break;
-        case OP_COS: mnemonic = "COS"; break;
-        case OP_TAN: mnemonic = "TAN"; break;
-        case OP_HALT: mnemonic = "HALT"; break;
-        case OP_AND: mnemonic = "AND"; break;
-        case OP_OR:  mnemonic = "OR"; break;
-        case OP_NOT: mnemonic = "NOT"; break;
-        case OP_NEG: mnemonic = "NEG"; break;
-        case OP_ARRAY_NEW: mnemonic = "ARRAY_NEW"; break;
-        case OP_ARRAY_GET: mnemonic = "ARRAY_GET"; break;
-        case OP_ARRAY_SET: mnemonic = "ARRAY_SET"; break;
-        case OP_ARRAY_LEN: mnemonic = "ARRAY_LEN"; break;
-        case OP_ANALOG_READ: mnemonic = "ANALOG_READ"; break;
-        case OP_DIGITAL_READ: mnemonic = "DIGITAL_READ"; break;
-        case OP_CALL: mnemonic = "CALL"; break;
-        case OP_RETURN: mnemonic = "RETURN"; break;
+        case OP_NOP:
+            mnemonic = "NOP";
+            break;
+        case OP_POP:
+            mnemonic = "POP";
+            break;
+        case OP_ADD:
+            mnemonic = "ADD";
+            break;
+        case OP_SUB:
+            mnemonic = "SUB";
+            break;
+        case OP_MUL:
+            mnemonic = "MUL";
+            break;
+        case OP_DIV:
+            mnemonic = "DIV";
+            break;
+        case OP_MOD:
+            mnemonic = "MOD";
+            break;
+        case OP_ABS:
+            mnemonic = "ABS";
+            break;
+        case OP_POW:
+            mnemonic = "POW";
+            break;
+        case OP_MAX:
+            mnemonic = "MAX";
+            break;
+        case OP_MIN:
+            mnemonic = "MIN";
+            break;
+        case OP_SQRT:
+            mnemonic = "SQRT";
+            break;
+        case OP_EQ:
+            mnemonic = "EQ";
+            break;
+        case OP_NEQ:
+            mnemonic = "NEQ";
+            break;
+        case OP_LT:
+            mnemonic = "LT";
+            break;
+        case OP_GT:
+            mnemonic = "GT";
+            break;
+        case OP_LTE:
+            mnemonic = "LTE";
+            break;
+        case OP_GTE:
+            mnemonic = "GTE";
+            break;
+        case OP_PRINT_NUM:
+            mnemonic = "PRINT_NUM";
+            break;
+        case OP_SIN:
+            mnemonic = "SIN";
+            break;
+        case OP_COS:
+            mnemonic = "COS";
+            break;
+        case OP_TAN:
+            mnemonic = "TAN";
+            break;
+        case OP_HALT:
+            mnemonic = "HALT";
+            break;
+        case OP_AND:
+            mnemonic = "AND";
+            break;
+        case OP_OR:
+            mnemonic = "OR";
+            break;
+        case OP_NOT:
+            mnemonic = "NOT";
+            break;
+        case OP_NEG:
+            mnemonic = "NEG";
+            break;
+        case OP_ARRAY_NEW:
+            mnemonic = "ARRAY_NEW";
+            break;
+        case OP_ARRAY_GET:
+            mnemonic = "ARRAY_GET";
+            break;
+        case OP_ARRAY_SET:
+            mnemonic = "ARRAY_SET";
+            break;
+        case OP_ARRAY_LEN:
+            mnemonic = "ARRAY_LEN";
+            break;
+        case OP_ANALOG_READ:
+            mnemonic = "ANALOG_READ";
+            break;
+        case OP_DIGITAL_READ:
+            mnemonic = "DIGITAL_READ";
+            break;
+        case OP_CALL:
+            mnemonic = "CALL";
+            break;
+        case OP_RETURN:
+            mnemonic = "RETURN";
+            break;
 
         // OP_ANALOG_WRITE имеет аргументы, поэтому обрабатываем отдельно
         case OP_ANALOG_WRITE:
@@ -179,6 +247,16 @@ void Debugger::printInstruction(size_t index, const XenoInstruction& instr,
             hasArg = true;
             break;
 
+        case OP_SC_AND:
+        case OP_SC_OR:
+            Serial.print(instr.opcode == OP_SC_AND ? "SC_AND " : "SC_OR ");
+            Serial.print(instr.arg1);
+            hasArg = true;
+            break;
+        case OP_TO_BOOL:
+            Serial.print("TO_BOOL");
+            hasArg = true;
+            break;
         case OP_JUMP_IF:
             Serial.print("JUMP_IF ");
             Serial.print(instr.arg1);
@@ -201,9 +279,11 @@ void Debugger::printInstruction(size_t index, const XenoInstruction& instr,
 
 void Debugger::printStringArg(uint32_t arg, const std::vector<String>& string_table, bool quoted) {
     if (arg < string_table.size()) {
-        if (quoted) Serial.print("\"");
+        if (quoted)
+            Serial.print("\"");
         Serial.print(string_table[arg]);
-        if (quoted) Serial.print("\"");
+        if (quoted)
+            Serial.print("\"");
     } else {
         Serial.print("<invalid>");
     }

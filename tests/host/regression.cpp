@@ -3,7 +3,9 @@
 #include <iterator>
 #include "XenoLanguage.h"
 HostSerial Serial;
+void runRuntimeTests();
 int main() {
+    runRuntimeTests();
     int checks=0;
     auto expect = [&](const char* name, const String& source, const std::string& expected, fs::FS* fs=nullptr) {
         XenoLanguage language;

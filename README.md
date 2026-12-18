@@ -1,9 +1,11 @@
+Cooperative runtime, memory budgets, events and ESP32 peripheral modules: [guide](docs/runtime-esp32.ru.md).
+
 Functions, imports and standard modules: [guide](docs/functions-and-libraries.md).
 
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 
-[![Version](https://img.shields.io/badge/Version-0.1.4-lightgrey.svg)](#)
+[![Version](https://img.shields.io/badge/Version-0.2.0-lightgrey.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-orange.svg)](#)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -35,6 +37,8 @@ Implemented as: **compiler → bytecode → VM** with built-in commands for numb
 ⚡️ **Performance**
 - Benchmarks show Xeno is roughly **~26× slower than equivalent native C++**, depending on workload (see `benchmark.ino`).  
 - Compared to other interpreted MCU languages (MicroPython, Lua), Xeno's performance is in the same ballpark — exact differences depend heavily on the type of code and usage patterns. Use `benchmark.ino` for workload-specific comparisons.
+The figures below are historical measurements from the earlier runtime. Re-run the benchmark on your board for version 0.2.0; memory accounting, GC and cooperative scheduling add work.
+
 ### ⚔️ Language Performance Comparison
 
 | Feature / Language            | **Xeno** 🧠       | **MicroPython** 🐍       | **Lua (NodeMCU)** 🌙    | **C++ (Native)** ⚙️     |
@@ -42,7 +46,7 @@ Implemented as: **compiler → bytecode → VM** with built-in commands for numb
 | Execution Speed (vs C++)      | ~26× slower       | ~18× slower *(approx.)*  | ~20× slower *(approx.)*| 🥇 Baseline             |
 | Memory Usage (RAM)            | Low (~20 KB)      | Medium (~30 KB)          | Medium (~25 KB)        | High control (manual)   |
 | File-based Execution          | ✅ `.xeno` files   | ✅ `.py` files           | ✅ `.lua` files        | ⚠️ Compiled only        |
-| Hardware Access (GPIO, etc.)  | ⚠️ Basic (LED only, in dev) | ✅ Rich | ✅ Rich | ✅ Full |
+| Hardware Access (GPIO, etc.)  | GPIO, UART, I²C, SPI, ADC, PWM | ✅ Rich | ✅ Rich | ✅ Full |
 | Ease of Embedding             | ⭐️⭐️⭐️⭐️⭐️        | ⭐️⭐️⭐️⭐️                 | ⭐️⭐️⭐️⭐️               | ⭐️⭐️                    |
 | Language Simplicity           | Moderately easy   | Easy                     | Moderate               | Complex                 |
 | Embeddable in C++ Projects    | ✅ Fully embeddable| ⚠️ Limited (separate runtime) | ⚠️ Limited (separate runtime) | —                  |
@@ -51,7 +55,7 @@ Implemented as: **compiler → bytecode → VM** with built-in commands for numb
 > ⚡ **Notes:**  
 > - Speed ratios for **Xeno** were measured on **ESP32-C3 @160 MHz**. Values for MicroPython and Lua are approximate comparisons against C++ and will vary by workload and firmware. See `benchmark.ino` for full details.  
 > - **Xeno advantage:** Unlike MicroPython or Lua on many ESP32 workflows, **Xeno can be embedded directly inside an existing C++ firmware** — no separate interpreter firmware required.  
-> - **GPIO note:** Hardware access in Xeno is currently limited to LED control, with broader GPIO and peripheral support planned for future updates.
+> - **GPIO and peripherals:** Version 0.2.0 provides GPIO, UART, I²C, SPI, ADC and PWM modules; see the runtime guide for pin permissions and limits.
 
 ---
 
@@ -121,8 +125,8 @@ void loop() {
 - `led <pin> on|off` — toggle an allowed GPIO pin.  
 - `delay <ms>` — delay in milliseconds (bounded).  
 - Arithmetic operators: `+`, `-`, `*`, `/`, `%`, `^` (power).  
-- Functions: `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`.  
-- Constants: `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`.  
+- Functions (requires `import math`): `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`.
+- Constants (requires `import math`): `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`.
 - Control flow: `if ... then ... else ... endif`, `for var = start to end ... endfor`.  
 - Boolean values: `true`, `false`.  
 - Single-line comments use `//`.
@@ -164,7 +168,7 @@ endif
 
 ### Operations & Comparisons
 - Arithmetic: `+ - * / % ^`, `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`  
-- Constants: `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`
+- Constants (requires `import math`): `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`
 - Comparisons: `== != < > <= >=`
 - Control: `if/then/else/endif`, `for/endfor`  
 - Peripherals: `print`, `led on/off`, `delay`  
@@ -215,7 +219,7 @@ endif
 * `max_if_depth = 16`
 * `max_stack_size = 256`
 * `current_max_instructions = 10000`
-* `allowed_pins = { LED_BUILTIN }`
+* `allowed_pins = {}` — configure allowed pins explicitly.
 
 ### Bounds (minimum / maximum limits)
 

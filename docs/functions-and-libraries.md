@@ -29,7 +29,7 @@ Modules must be imported. Their functions use the same call syntax as user funct
 | `import math` | `abs(x)`, `max(a,b)`, `min(a,b)`, `sqrt(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `pow(a,b)` | `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`; angles in radians |
 | `import arrays` | `len(array)`, `get(array,index)` | Bounds and element types checked at runtime |
 | `import gpio` | `pinMode(pin,mode)`, `digitalRead(pin)`, `digitalWrite(pin,value)`, `analogRead(pin)`, `analogWrite(pin,value)` | `GPIO_INPUT`, `GPIO_OUTPUT`, `GPIO_INPUT_PULLUP`, `GPIO_INPUT_PULLDOWN`; only pins allowed by the host; analog write values 0–255 |
-| `import time` | `millis()`, `sleep(milliseconds)` | `sleep` accepts 0–60000 ms and blocks; `millis` returns the low 31 bits as a nonnegative integer, wrapping every 2^31 ms |
+| `import time` | `millis()`, `sleep(milliseconds)` | `sleep` accepts 0–60000 ms and suspends the VM cooperatively; `millis` returns the low 31 bits as a nonnegative integer, wrapping every 2^31 ms |
 
 Write functions and `sleep` return zero. `abs`, `max`, `min` preserve integers when all inputs are integers; `pow` with integer inputs requires an integer result within int32 range. Other math functions return float32. Domain errors, non-finite results and integer overflow stop execution. ESP32 pin capabilities and ADC/PWM configuration still depend on the firmware and chip.
 
@@ -73,10 +73,14 @@ Use `parameters` to declare argument types. `TYPE_FLOAT` accepts int or float va
 
 ## Migration and errors
 
-Add `import math` to scripts using math functions. Former stack commands `abs`, `sqrt`, `max`, `min`, `pow` are replaced by expression calls; ordinary arithmetic operators (including `^`) remain core syntax. Existing GPIO, delay and array commands remain available for compatibility. Strings preserve their bytes, including UTF-8; `//` inside quoted text is not a comment. `&&` and `||` currently evaluate both operands.
+Add `import math` to scripts using math functions. Former stack commands `abs`, `sqrt`, `max`, `min`, `pow` are replaced by expression calls; ordinary arithmetic operators (including `^`) remain core syntax. Existing GPIO, delay and array commands remain available for compatibility. Strings preserve their bytes, including UTF-8; `//` inside quoted text is not a comment. `&&` and `||` short-circuit.
 
 `compile` returns false for compilation errors. `run` and `compile_and_run` return false for compilation, bytecode-verification or runtime errors. Execution stops at the error; hardware actions already performed are not rolled back. Configure security limits before compiling. This change alters bytecode semantics for comparisons/returns and adds a native-call opcode; rebuild scripts instead of reusing old bytecode.
 
 ## Verification
 
 Run `tests/host/run.sh` with a C++11 compiler. It builds the real compiler, VM and modules against small Arduino/FS host adapters, then runs regressions with AddressSanitizer and UndefinedBehaviorSanitizer. These tests do not validate real ESP32 peripherals, Arduino core compatibility or MCU memory usage; build/upload the `standard_libraries` sketch for board testing.
+
+## Cooperative runtime and ESP32 modules
+
+See [runtime, memory, namespaces, events and peripheral APIs](runtime-esp32.ru.md) for the next implementation stage. `&&`/`||` now short-circuit; `break`, `continue`, namespace blocks and `import ... as ...` are supported. Sleep and console input yield to `begin`/`tick`.

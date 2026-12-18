@@ -14,25 +14,22 @@
  * limitations under the License.
  */
 
-
 #ifndef SRC_XENO_DEBUG_XENO_DEBUG_TOOLS_H_
 #define SRC_XENO_DEBUG_XENO_DEBUG_TOOLS_H_
 
 #include <vector>
+
 #include "../xeno_common.h"
 
 class Debugger {
  protected:
     friend class XenoCompiler;
     friend class XenoVM;
-    static void disassemble(const std::vector<XenoInstruction>& instructions,
-                          const std::vector<String>& string_table,
-                          const String& title = "Disassembly",
-                          bool show_string_table = false);
+    static void disassemble(const std::vector<XenoInstruction>& instructions, const std::vector<String>& string_table,
+                            const String& title = "Disassembly", bool show_string_table = false);
 
  private:
-    static void printInstruction(size_t index, const XenoInstruction& instr,
-                               const std::vector<String>& string_table);
+    static void printInstruction(size_t index, const XenoInstruction& instr, const std::vector<String>& string_table);
 
     static void printStringArg(uint32_t arg, const std::vector<String>& string_table, bool quoted = true);
 };

@@ -18,7 +18,9 @@
 #define SRC_XENO_SECURITY_XENO_SECURITY_H_
 
 #include <Arduino.h>
+
 #include <vector>
+
 #include "../xeno_common.h"
 #include "xeno_security_config.h"
 
@@ -34,8 +36,7 @@ class XenoSecurity {
 
     bool isPinAllowed(uint8_t pin);
     String sanitizeString(const String& input);
-    bool verifyBytecode(const std::vector<XenoInstruction>& bytecode,
-                       const std::vector<String>& strings);
+    bool verifyBytecode(const std::vector<XenoInstruction>& bytecode, const std::vector<String>& strings);
 };
 
 #endif  // SRC_XENO_SECURITY_XENO_SECURITY_H_

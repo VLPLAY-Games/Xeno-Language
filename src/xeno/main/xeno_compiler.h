@@ -17,14 +17,16 @@
 #ifndef SRC_XENO_MAIN_XENO_COMPILER_H_
 #define SRC_XENO_MAIN_XENO_COMPILER_H_
 
-#include <vector>
+#include <FS.h>  // Для работы с файловыми системами
+
+#include <algorithm>
 #include <map>
 #include <stack>
-#include <algorithm>
-#include <FS.h>                     // Для работы с файловыми системами
-#include "../xeno_common.h"
+#include <vector>
+
 #include "../libraries/xeno_library.h"
 #include "../security/xeno_security.h"
+#include "../xeno_common.h"
 
 class XenoCompiler {
  private:
@@ -34,6 +36,15 @@ class XenoCompiler {
     std::map<String, bool> is_array;
     std::vector<IfContext> if_chain_stack;
     std::vector<String> block_stack;
+    struct ControlLoop {
+        std::vector<int> breaks;
+        std::vector<int> continues;
+    };
+    std::vector<ControlLoop> control_loops;
+    std::vector<String> namespaces;
+    std::vector<String> local_names;
+    String qualifyName(const String& name) const;
+    String resolveName(const String& name) const;
     std::vector<LoopInfo> loop_stack;
     std::vector<LoopInfo> while_stack;
     XenoSecurityConfig& security_config;
@@ -63,14 +74,13 @@ class XenoCompiler {
     std::vector<XenoInstruction>* current_output;
 
     // ---- Поддержка импорта ----
-    fs::FS* filesystem;                     // Указатель на файловую систему
-    std::vector<String> imported_files;     // Список уже импортированных файлов
-    uint16_t import_depth;                  // Текущая глубина импорта (для проверки)
+    fs::FS* filesystem;                  // Указатель на файловую систему
+    std::vector<String> imported_files;  // Список уже импортированных файлов
+    uint16_t import_depth;               // Текущая глубина импорта (для проверки)
 
     std::map<String, XenoLibrary> libraries;
     std::map<String, XenoNativeFunction> native_functions;
     std::vector<String> imported_libraries;
-
 
     struct SimpleCommand {
         const char* name;
@@ -126,11 +136,15 @@ class XenoCompiler {
     void compile(const String& source_code);
     const std::vector<XenoInstruction>& getBytecode() const;
     const std::vector<String>& getStringTable() const;
-    const std::map<String, FunctionInfo>& getFunctions() const { return functions; }
+    const std::map<String, FunctionInfo>& getFunctions() const {
+        return functions;
+    }
     void printCompiledCode();
 
     // Установка файловой системы
-    void setFileSystem(fs::FS* fs) { filesystem = fs; }
+    void setFileSystem(fs::FS* fs) {
+        filesystem = fs;
+    }
 };
 
 #endif  // SRC_XENO_XENO_COMPILER_H_

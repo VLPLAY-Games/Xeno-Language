@@ -53,5 +53,4 @@ XenoValue XenoValue::makeArray(uint16_t arr_idx) {
     return v;
 }
 
-XenoInstruction::XenoInstruction(uint8_t op, uint32_t a1, uint16_t a2)
-    : opcode(op), arg1(a1), arg2(a2) {}
+XenoInstruction::XenoInstruction(uint8_t op, uint32_t a1, uint16_t a2) : opcode(op), arg1(a1), arg2(a2) {}

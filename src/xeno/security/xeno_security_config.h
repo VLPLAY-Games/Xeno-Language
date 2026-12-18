@@ -18,9 +18,11 @@
 #define SRC_XENO_SECURITY_XENO_SECURITY_CONFIG_H_
 
 #include <Arduino.h>
-#include <vector>
+
 #include <cstdint>
-#include "../xeno_common.h"   // для XENO_MAX_IMPORT_DEPTH_DEFAULT и др.
+#include <vector>
+
+#include "../xeno_common.h"  // для XENO_MAX_IMPORT_DEPTH_DEFAULT и др.
 
 class XenoSecurityConfig {
  private:
@@ -33,7 +35,7 @@ class XenoSecurityConfig {
 
     uint32_t current_max_instructions = 10000;
 
-    std::vector<uint8_t> allowed_pins = { };
+    std::vector<uint8_t> allowed_pins = {};
 
     uint16_t max_import_depth = XENO_MAX_IMPORT_DEPTH_DEFAULT;
     uint16_t max_import_count = XENO_MAX_IMPORT_COUNT_DEFAULT;
@@ -79,16 +81,36 @@ class XenoSecurityConfig {
     XenoSecurityConfig() = default;
 
     // Геттеры для текущих значений (не статические)
-    uint16_t getMaxStringLength() const { return max_string_length; }
-    uint16_t getMaxVariableNameLength() const { return max_variable_name_length; }
-    uint16_t getMaxExpressionDepth() const { return max_expression_depth; }
-    uint16_t getMaxLoopDepth() const { return max_loop_depth; }
-    uint16_t getMaxIfDepth() const { return max_if_depth; }
-    uint16_t getMaxStackSize() const { return max_stack_size; }
-    uint32_t getCurrentMaxInstructions() const { return current_max_instructions; }
-    const std::vector<uint8_t>& getAllowedPins() const { return allowed_pins; }
-    uint16_t getMaxImportDepth() const { return max_import_depth; }
-    uint16_t getMaxImportCount() const { return max_import_count; }
+    uint16_t getMaxStringLength() const {
+        return max_string_length;
+    }
+    uint16_t getMaxVariableNameLength() const {
+        return max_variable_name_length;
+    }
+    uint16_t getMaxExpressionDepth() const {
+        return max_expression_depth;
+    }
+    uint16_t getMaxLoopDepth() const {
+        return max_loop_depth;
+    }
+    uint16_t getMaxIfDepth() const {
+        return max_if_depth;
+    }
+    uint16_t getMaxStackSize() const {
+        return max_stack_size;
+    }
+    uint32_t getCurrentMaxInstructions() const {
+        return current_max_instructions;
+    }
+    const std::vector<uint8_t>& getAllowedPins() const {
+        return allowed_pins;
+    }
+    uint16_t getMaxImportDepth() const {
+        return max_import_depth;
+    }
+    uint16_t getMaxImportCount() const {
+        return max_import_count;
+    }
 
     // Сеттеры (не статические)
     bool setMaxStringLength(uint16_t length);
@@ -108,28 +130,68 @@ class XenoSecurityConfig {
 
  public:
     // Статические методы для получения константных лимитов (используются в XenoLanguage)
-    static constexpr uint16_t getMinStringLength() { return MIN_STRING_LENGTH; }
-    static constexpr uint16_t getMaxStringLengthLimit() { return MAX_STRING_LENGTH_LIMIT; }
-    static constexpr uint16_t getMinVariableNameLength() { return MIN_VARIABLE_NAME_LENGTH; }
-    static constexpr uint16_t getMaxVariableNameLengthLimit() { return MAX_VARIABLE_NAME_LENGTH_LIMIT; }
-    static constexpr uint16_t getMinExpressionDepth() { return MIN_EXPRESSION_DEPTH; }
-    static constexpr uint16_t getMaxExpressionDepthLimit() { return MAX_EXPRESSION_DEPTH_LIMIT; }
-    static constexpr uint16_t getMinLoopDepth() { return MIN_LOOP_DEPTH; }
-    static constexpr uint16_t getMaxLoopDepthLimit() { return MAX_LOOP_DEPTH_LIMIT; }
-    static constexpr uint16_t getMinIfDepth() { return MIN_IF_DEPTH; }
-    static constexpr uint16_t getMaxIfDepthLimit() { return MAX_IF_DEPTH_LIMIT; }
-    static constexpr uint16_t getMinStackSize() { return MIN_STACK_SIZE; }
-    static constexpr uint16_t getMaxStackSizeLimit() { return MAX_STACK_SIZE_LIMIT; }
-    static constexpr uint32_t getMinInstructionsLimit() { return MIN_INSTRUCTIONS_LIMIT; }
-    static constexpr uint32_t getMaxInstructionsLimitValue() { return MAX_INSTRUCTIONS_LIMIT; }
-    static constexpr uint8_t getMinPinNumber() { return MIN_PIN_NUMBER; }
-    static constexpr uint8_t getMaxPinNumber() { return MAX_PIN_NUMBER; }
+    static constexpr uint16_t getMinStringLength() {
+        return MIN_STRING_LENGTH;
+    }
+    static constexpr uint16_t getMaxStringLengthLimit() {
+        return MAX_STRING_LENGTH_LIMIT;
+    }
+    static constexpr uint16_t getMinVariableNameLength() {
+        return MIN_VARIABLE_NAME_LENGTH;
+    }
+    static constexpr uint16_t getMaxVariableNameLengthLimit() {
+        return MAX_VARIABLE_NAME_LENGTH_LIMIT;
+    }
+    static constexpr uint16_t getMinExpressionDepth() {
+        return MIN_EXPRESSION_DEPTH;
+    }
+    static constexpr uint16_t getMaxExpressionDepthLimit() {
+        return MAX_EXPRESSION_DEPTH_LIMIT;
+    }
+    static constexpr uint16_t getMinLoopDepth() {
+        return MIN_LOOP_DEPTH;
+    }
+    static constexpr uint16_t getMaxLoopDepthLimit() {
+        return MAX_LOOP_DEPTH_LIMIT;
+    }
+    static constexpr uint16_t getMinIfDepth() {
+        return MIN_IF_DEPTH;
+    }
+    static constexpr uint16_t getMaxIfDepthLimit() {
+        return MAX_IF_DEPTH_LIMIT;
+    }
+    static constexpr uint16_t getMinStackSize() {
+        return MIN_STACK_SIZE;
+    }
+    static constexpr uint16_t getMaxStackSizeLimit() {
+        return MAX_STACK_SIZE_LIMIT;
+    }
+    static constexpr uint32_t getMinInstructionsLimit() {
+        return MIN_INSTRUCTIONS_LIMIT;
+    }
+    static constexpr uint32_t getMaxInstructionsLimitValue() {
+        return MAX_INSTRUCTIONS_LIMIT;
+    }
+    static constexpr uint8_t getMinPinNumber() {
+        return MIN_PIN_NUMBER;
+    }
+    static constexpr uint8_t getMaxPinNumber() {
+        return MAX_PIN_NUMBER;
+    }
 
     // Для импорта
-    static constexpr uint16_t getMinImportDepth() { return MIN_IMPORT_DEPTH; }
-    static constexpr uint16_t getMaxImportDepthLimit() { return MAX_IMPORT_DEPTH_LIMIT; }
-    static constexpr uint16_t getMinImportCount() { return MIN_IMPORT_COUNT; }
-    static constexpr uint16_t getMaxImportCountLimit() { return MAX_IMPORT_COUNT_LIMIT; }
+    static constexpr uint16_t getMinImportDepth() {
+        return MIN_IMPORT_DEPTH;
+    }
+    static constexpr uint16_t getMaxImportDepthLimit() {
+        return MAX_IMPORT_DEPTH_LIMIT;
+    }
+    static constexpr uint16_t getMinImportCount() {
+        return MIN_IMPORT_COUNT;
+    }
+    static constexpr uint16_t getMaxImportCountLimit() {
+        return MAX_IMPORT_COUNT_LIMIT;
+    }
 };
 
 #endif  // SRC_XENO_SECURITY_XENO_SECURITY_CONFIG_H_

@@ -18,8 +18,9 @@
 #define SRC_XENO_XENO_COMMON_H_
 
 #include <Arduino.h>
-#include <vector>
+
 #include <map>
+#include <vector>
 
 // Operation codes for Xeno bytecode
 enum XenoOpcodes {
@@ -61,37 +62,33 @@ enum XenoOpcodes {
 
     // Новые опкоды
     OP_AND = 35,
-    OP_OR  = 36,
+    OP_OR = 36,
     OP_NOT = 37,
     OP_NEG = 38,
     OP_ARRAY_NEW = 39,
     OP_ARRAY_GET = 40,
     OP_ARRAY_SET = 41,
     OP_ARRAY_LEN = 42,
-    OP_ANALOG_READ  = 43,
+    OP_ANALOG_READ = 43,
     OP_ANALOG_WRITE = 44,
     OP_DIGITAL_READ = 45,
     OP_CONVERT_TO_FLOAT = 46,
 
     // Опкоды для функций
     OP_FUNC_START = 47,
-    OP_FUNC_END   = 48,
-    OP_CALL       = 49,
-    OP_RETURN     = 50,
+    OP_FUNC_END = 48,
+    OP_CALL = 49,
+    OP_RETURN = 50,
     OP_NATIVE_CALL = 51,
+    OP_SC_AND = 52,
+    OP_SC_OR = 53,
+    OP_TO_BOOL = 54,
 
     OP_HALT = 255
 };
 
 // Data types
-enum XenoDataType {
-    TYPE_INT = 0,
-    TYPE_FLOAT = 1,
-    TYPE_STRING = 2,
-    TYPE_BOOL = 3,
-    TYPE_ARRAY = 4,
-    TYPE_ANY = 5
-};
+enum XenoDataType { TYPE_INT = 0, TYPE_FLOAT = 1, TYPE_STRING = 2, TYPE_BOOL = 3, TYPE_ARRAY = 4, TYPE_ANY = 5 };
 
 // Value structure
 struct XenoValue {
@@ -119,9 +116,7 @@ struct XenoInstruction {
     uint32_t arg1;
     uint16_t arg2;
 
-    explicit XenoInstruction(uint8_t op = OP_NOP,
-                         uint32_t a1 = 0,
-                         uint16_t a2 = 0);
+    explicit XenoInstruction(uint8_t op = OP_NOP, uint32_t a1 = 0, uint16_t a2 = 0);
 };
 
 // Loop info
@@ -150,6 +145,8 @@ struct FunctionInfo {
 struct CallFrame {
     uint32_t return_address;
     uint32_t stack_base;
+    bool event_callback = false;
+    uint32_t segment_before = 0;
     std::map<String, XenoValue> locals;
 };
 

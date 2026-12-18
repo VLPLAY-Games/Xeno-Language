@@ -1,2 +1,5 @@
 .vscode/
 Xeno-Language.ino
+__pycache__/
+*.pyc
+soak-result.json

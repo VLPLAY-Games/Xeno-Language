@@ -14,23 +14,23 @@
  * limitations under the License.
  */
 
-#include <stack>
-#include <algorithm>
-#include <vector>
-#include <functional>
 #include "xeno_compiler.h"
+
+#include <algorithm>
+#include <functional>
+#include <stack>
+#include <vector>
+
 #include "../debug/xeno_debug_tools.h"
 
-const XenoCompiler::SimpleCommand XenoCompiler::simple_commands[] = {
-    {"pop", OP_POP},
-    {"add", OP_ADD},
-    {"sub", OP_SUB},
-    {"mul", OP_MUL},
-    {"div", OP_DIV},
-    {"mod", OP_MOD},
-    {"printnum", OP_PRINT_NUM},
-    {"halt", OP_HALT}
-};
+const XenoCompiler::SimpleCommand XenoCompiler::simple_commands[] = {{"pop", OP_POP},
+                                                                     {"add", OP_ADD},
+                                                                     {"sub", OP_SUB},
+                                                                     {"mul", OP_MUL},
+                                                                     {"div", OP_DIV},
+                                                                     {"mod", OP_MOD},
+                                                                     {"printnum", OP_PRINT_NUM},
+                                                                     {"halt", OP_HALT}};
 
 const size_t XenoCompiler::simple_commands_count = sizeof(simple_commands) / sizeof(simple_commands[0]);
 
@@ -42,22 +42,25 @@ static inline bool isNumericType(XenoDataType t) {
 }
 
 static inline bool isCompatibleForAssignment(XenoDataType varType, XenoDataType exprType) {
-    if (varType == TYPE_ANY || exprType == TYPE_ANY || varType == exprType) return true;
-    if (varType == TYPE_FLOAT && exprType == TYPE_INT) return true;
+    if (varType == TYPE_ANY || exprType == TYPE_ANY || varType == exprType)
+        return true;
+    if (varType == TYPE_FLOAT && exprType == TYPE_INT)
+        return true;
     return false;
 }
 
 static XenoDataType getBinaryResultType(XenoDataType left, XenoDataType right, uint8_t opcode) {
-    if (opcode == OP_EQ || opcode == OP_NEQ || opcode == OP_LT || opcode == OP_GT ||
-        opcode == OP_LTE || opcode == OP_GTE) {
+    if (opcode == OP_EQ || opcode == OP_NEQ || opcode == OP_LT || opcode == OP_GT || opcode == OP_LTE || opcode == OP_GTE) {
         return TYPE_BOOL;
     }
     if (opcode == OP_AND || opcode == OP_OR) {
         return TYPE_BOOL;
     }
-    if (left == TYPE_ANY || right == TYPE_ANY) return TYPE_ANY;
+    if (left == TYPE_ANY || right == TYPE_ANY)
+        return TYPE_ANY;
     if (left == TYPE_STRING || right == TYPE_STRING) {
-        if (opcode == OP_ADD) return TYPE_STRING;
+        if (opcode == OP_ADD)
+            return TYPE_STRING;
         return TYPE_ANY;
     }
     if (isNumericType(left) && isNumericType(right)) {
@@ -71,22 +74,28 @@ static XenoDataType getBinaryResultType(XenoDataType left, XenoDataType right, u
 }
 
 static bool isValidBinaryOp(XenoDataType left, XenoDataType right, uint8_t opcode) {
-    if (left == TYPE_ANY || right == TYPE_ANY) return true;
+    if (left == TYPE_ANY || right == TYPE_ANY)
+        return true;
     if (opcode == OP_EQ || opcode == OP_NEQ) {
         return true;
     }
     if (opcode == OP_LT || opcode == OP_GT || opcode == OP_LTE || opcode == OP_GTE) {
-        if (isNumericType(left) && isNumericType(right)) return true;
-        if (left == TYPE_STRING && right == TYPE_STRING) return true;
-        if (left == TYPE_BOOL && right == TYPE_BOOL) return true;
+        if (isNumericType(left) && isNumericType(right))
+            return true;
+        if (left == TYPE_STRING && right == TYPE_STRING)
+            return true;
+        if (left == TYPE_BOOL && right == TYPE_BOOL)
+            return true;
         return false;
     }
     if (opcode == OP_AND || opcode == OP_OR) {
         return true;
     }
     if (opcode == OP_ADD) {
-        if (isNumericType(left) && isNumericType(right)) return true;
-        if (left == TYPE_STRING || right == TYPE_STRING) return true;
+        if (isNumericType(left) && isNumericType(right))
+            return true;
+        if (left == TYPE_STRING || right == TYPE_STRING)
+            return true;
         return false;
     }
     if (opcode == OP_SUB || opcode == OP_MUL || opcode == OP_DIV || opcode == OP_POW) {
@@ -113,8 +122,31 @@ static bool isValidUnaryOp(XenoDataType operand, uint8_t opcode) {
 // Реализация методов компилятора
 // ------------------------------------------------------------------
 
-XenoCompiler::XenoCompiler(XenoSecurityConfig& config)
-    : security_config(config), security(config), compile_error(false) {
+String XenoCompiler::qualifyName(const String& name) const {
+    if (namespaces.empty() || name.indexOf('.') >= 0)
+        return name;
+    String prefix;
+    for (const auto& part : namespaces)
+        prefix += part + ".";
+    return prefix + name;
+}
+
+String XenoCompiler::resolveName(const String& name) const {
+    if (inside_function_declaration && std::find(local_names.begin(), local_names.end(), name) != local_names.end())
+        return name;
+    for (size_t depth = namespaces.size(); depth > 0; --depth) {
+        String qualified;
+        for (size_t i = 0; i < depth; ++i)
+            qualified += namespaces[i] + ".";
+        qualified += name;
+        if (variable_map.find(qualified) != variable_map.end() || functions.find(qualified) != functions.end() ||
+            native_functions.find(qualified) != native_functions.end())
+            return qualified;
+    }
+    return name;
+}
+
+XenoCompiler::XenoCompiler(XenoSecurityConfig& config) : security_config(config), security(config), compile_error(false) {
     bytecode.reserve(128);
     string_table.reserve(32);
     if_chain_stack.reserve(security_config.getMaxIfDepth());
@@ -135,6 +167,8 @@ void XenoCompiler::compile(const String& source_code) {
     is_array.clear();
     if_chain_stack.clear();
     block_stack.clear();
+    control_loops.clear();
+    namespaces.clear();
     loop_stack.clear();
     while_stack.clear();
     functions.clear();
@@ -146,7 +180,7 @@ void XenoCompiler::compile(const String& source_code) {
     inside_function_declaration = false;
     current_output = &bytecode;
     compile_error = false;
-    imported_files.clear();    // очищаем список импортированных при новой компиляции
+    imported_files.clear();  // очищаем список импортированных при новой компиляции
     import_depth = 0;
 
     expanded_source = "";
@@ -154,23 +188,48 @@ void XenoCompiler::compile(const String& source_code) {
     expanding_imports = true;
     compileStringInternal(source_code);
     expanding_imports = false;
-    if (compile_error) return;
+    if (!namespaces.empty())
+        compile_error = true;
+    namespaces.clear();
+    if (compile_error)
+        return;
 
     // Register all signatures before compiling bodies (forward and mutual calls).
     collecting_signatures = true;
     int start = 0;
     while (start < expanded_source.length() && !compile_error) {
         int end = expanded_source.indexOf('\n', start);
-        if (end < 0) end = expanded_source.length();
+        if (end < 0)
+            end = expanded_source.length();
         String line = cleanLine(expanded_source.substring(start, end));
         int space = line.indexOf(' ');
         String command = space < 0 ? line : line.substring(0, space);
         command.toLowerCase();
-        if (command == "func") parseFunctionDeclaration(space < 0 ? "" : line.substring(space + 1), 0);
+        if (command == "namespace") {
+            String name = line.substring(space + 1);
+            name.trim();
+            if (!validateVariableName(name)) {
+                compile_error = true;
+                break;
+            }
+            namespaces.push_back(name);
+        } else if (command == "endnamespace") {
+            if (namespaces.empty()) {
+                compile_error = true;
+                break;
+            }
+            namespaces.pop_back();
+        }
+        if (command == "func")
+            parseFunctionDeclaration(space < 0 ? "" : line.substring(space + 1), 0);
         start = end + 1;
     }
     collecting_signatures = false;
-    if (compile_error) return;
+    if (!namespaces.empty())
+        compile_error = true;
+    namespaces.clear();
+    if (compile_error)
+        return;
     compileStringInternal(expanded_source);
     expanded_source = "";
 
@@ -179,7 +238,8 @@ void XenoCompiler::compile(const String& source_code) {
         return;
     }
 
-    if (inside_function_declaration || !if_chain_stack.empty() || !loop_stack.empty() || !while_stack.empty()) {
+    if (!namespaces.empty() || inside_function_declaration || !if_chain_stack.empty() || !loop_stack.empty() ||
+        !while_stack.empty()) {
         Serial.println("ERROR: Unclosed function or control block");
         compile_error = true;
         return;
@@ -194,7 +254,8 @@ void XenoCompiler::compile(const String& source_code) {
     if (!function_code.empty()) {
         size_t main_size = bytecode.size();
         for (auto& instr : function_code) {
-            if (instr.opcode == OP_JUMP || instr.opcode == OP_JUMP_IF) instr.arg1 += main_size;
+            if (instr.opcode == OP_JUMP || instr.opcode == OP_JUMP_IF || instr.opcode == OP_SC_AND || instr.opcode == OP_SC_OR)
+                instr.arg1 += main_size;
         }
         bytecode.insert(bytecode.end(), function_code.begin(), function_code.end());
         for (auto& entry : functions) {
@@ -233,42 +294,93 @@ void XenoCompiler::compileStringInternal(const String& source_code, int line_off
 // Обработка импорта
 // ------------------------------------------------------------------
 void XenoCompiler::handleImport(const String& args, int line_number) {
-    // Извлекаем имя файла (поддерживаем кавычки)
     String filename = args;
     filename.trim();
-    if (filename.startsWith("\"") && filename.endsWith("\"")) {
-        filename = filename.substring(1, filename.length() - 1);
+    String alias;
+    bool quoted = false;
+    int alias_position = -1;
+    for (size_t i = 0; i < filename.length(); ++i) {
+        if (filename[i] == '"')
+            quoted = !quoted;
+        if (!quoted && filename.substring(i, i + 4) == " as ") {
+            alias_position = i;
+            break;
+        }
     }
-    if (filename.isEmpty()) {
-        Serial.print("ERROR: Import filename missing at line ");
-        Serial.println(line_number);
+    if (quoted) {
         compile_error = true;
         return;
     }
-
+    if (alias_position >= 0) {
+        alias = filename.substring(alias_position + 4);
+        alias.trim();
+        filename = filename.substring(0, alias_position);
+        filename.trim();
+        if (!validateVariableName(alias)) {
+            compile_error = true;
+            return;
+        }
+    }
+    if (filename.startsWith("\"") && filename.endsWith("\""))
+        filename = filename.substring(1, filename.length() - 1);
+    if (filename.isEmpty()) {
+        Serial.println("ERROR: Import filename missing");
+        compile_error = true;
+        return;
+    }
+    String namespace_prefix = qualifyName("");
+    String module_key = namespace_prefix + filename + " as " + alias;
     auto library = libraries.find(filename);
     if (library != libraries.end()) {
-        if (std::find(imported_libraries.begin(), imported_libraries.end(), filename) != imported_libraries.end()) return;
+        if (std::find(imported_libraries.begin(), imported_libraries.end(), module_key) != imported_libraries.end())
+            return;
         if (imported_libraries.size() + imported_files.size() >= security_config.getMaxImportCount()) {
-            Serial.println("ERROR: Import count limit exceeded"); compile_error = true; return;
+            Serial.println("ERROR: Import count limit exceeded");
+            compile_error = true;
+            return;
         }
         if (import_depth >= security_config.getMaxImportDepth()) {
-            Serial.println("ERROR: Import depth limit exceeded"); compile_error = true; return;
+            Serial.println("ERROR: Import depth limit exceeded");
+            compile_error = true;
+            return;
         }
-        imported_libraries.push_back(filename);
-        for (const auto& function : library->second.functions) {
+        imported_libraries.push_back(module_key);
+        for (const auto& original : library->second.functions) {
+            XenoNativeFunction function = original;
+            if (!alias.isEmpty()) {
+                String prefix = library->second.name + ".";
+                if (function.name.startsWith(prefix))
+                    function.name = function.name.substring(prefix.length());
+                function.name = alias + "." + function.name;
+            }
+            function.name = namespace_prefix + function.name;
             if (native_functions.find(function.name) != native_functions.end()) {
-                Serial.println("ERROR: Imported function name collision"); compile_error = true; return;
+                Serial.println("ERROR: Imported function name collision");
+                compile_error = true;
+                return;
             }
             native_functions[function.name] = function;
         }
         ++import_depth;
+        auto previous_namespaces = namespaces;
+        if (!alias.isEmpty()) {
+            expanded_source += "namespace " + alias + "\n";
+            namespaces.push_back(alias);
+        }
+        auto expected_namespaces = namespaces;
         compileStringInternal(library->second.source, line_number);
+        if (namespaces != expected_namespaces)
+            compile_error = true;
+        namespaces = previous_namespaces;
+        if (!alias.isEmpty())
+            expanded_source += "endnamespace\n";
         --import_depth;
         return;
     }
     if (filesystem == nullptr) {
-        Serial.println("ERROR: No filesystem set for import"); compile_error = true; return;
+        Serial.println("ERROR: No filesystem set for import");
+        compile_error = true;
+        return;
     }
 
     // Если нет расширения, добавляем .xeno
@@ -276,23 +388,32 @@ void XenoCompiler::handleImport(const String& args, int line_number) {
         filename += ".xeno";
     }
 
-    if (!filename.startsWith("/")) filename = import_directory + filename;
+    if (!filename.startsWith("/"))
+        filename = import_directory + filename;
     std::vector<String> parts;
     int part_start = 0;
     while (part_start < filename.length()) {
         int end = filename.indexOf('/', part_start);
-        if (end < 0) end = filename.length();
+        if (end < 0)
+            end = filename.length();
         String part = filename.substring(part_start, end);
         if (part == "..") {
-            if (parts.empty()) { Serial.println("ERROR: Import path escapes root"); compile_error = true; return; }
+            if (parts.empty()) {
+                Serial.println("ERROR: Import path escapes root");
+                compile_error = true;
+                return;
+            }
             parts.pop_back();
-        } else if (!part.isEmpty() && part != ".") parts.push_back(part);
+        } else if (!part.isEmpty() && part != ".")
+            parts.push_back(part);
         part_start = end + 1;
     }
     filename = "";
-    for (const String& part : parts) filename += "/" + part;
+    for (const String& part : parts)
+        filename += "/" + part;
     for (const String& imported : imported_files) {
-        if (imported == filename) return;
+        if (imported == namespace_prefix + filename + " as " + alias)
+            return;
     }
 
     // Проверка глубины импорта
@@ -317,7 +438,7 @@ void XenoCompiler::handleImport(const String& args, int line_number) {
 
     // Проверяем, не импортирован ли уже этот файл
     for (const String& f : imported_files) {
-        if (f == filename) {
+        if (f == namespace_prefix + filename + " as " + alias) {
             // Уже импортирован, пропускаем
             return;
         }
@@ -335,18 +456,29 @@ void XenoCompiler::handleImport(const String& args, int line_number) {
     // Читаем содержимое
     String content;
     while (file.available()) {
-        content += (char)file.read();
+        content += static_cast<char>(file.read());
     }
     file.close();
 
     // Добавляем в список импортированных
-    imported_files.push_back(filename);
+    imported_files.push_back(namespace_prefix + filename + " as " + alias);
     import_depth++;
 
     // Рекурсивно компилируем содержимое
     String previous_directory = import_directory;
     import_directory = filename.substring(0, filename.lastIndexOf('/') + 1);
+    auto previous_namespaces = namespaces;
+    if (!alias.isEmpty()) {
+        expanded_source += "namespace " + alias + "\n";
+        namespaces.push_back(alias);
+    }
+    auto expected_namespaces = namespaces;
     compileStringInternal(content, line_number);
+    if (namespaces != expected_namespaces)
+        compile_error = true;
+    namespaces = previous_namespaces;
+    if (!alias.isEmpty())
+        expanded_source += "endnamespace\n";
     import_directory = previous_directory;
 
     import_depth--;
@@ -374,7 +506,8 @@ XenoDataType XenoCompiler::compileExpressionWithType(const String& expr) {
 
     std::vector<String> tokens = tokenizeExpression(expr);
     std::vector<String> postfix = infixToPostfix(tokens);
-    if (compile_error) return TYPE_ANY;
+    if (compile_error)
+        return TYPE_ANY;
     return compilePostfix(postfix);
 }
 
@@ -386,40 +519,57 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
     }
 
     std::stack<XenoDataType> typeStack;
+    std::vector<int> short_jumps;
 
     for (const String& token : postfix) {
         // ---- ОПЕРАНДЫ ----
-        if (isInteger(token)) {
+        if (token == "SC_AND_BEGIN" || token == "SC_OR_BEGIN") {
+            if (typeStack.empty()) {
+                compile_error = true;
+                return TYPE_ANY;
+            }
+            typeStack.pop();
+            short_jumps.push_back(getCurrentAddress());
+            emitInstruction(token == "SC_AND_BEGIN" ? OP_SC_AND : OP_SC_OR);
+        } else if (token == "SC_END") {
+            if (short_jumps.empty() || typeStack.empty()) {
+                compile_error = true;
+                return TYPE_ANY;
+            }
+            typeStack.pop();
+            typeStack.push(TYPE_BOOL);
+            emitInstruction(OP_TO_BOOL);
+            (*current_output)[short_jumps.back()].arg1 = getCurrentAddress();
+            short_jumps.pop_back();
+        } else if (isInteger(token)) {
             int32_t value = token.toInt();
             emitInstruction(OP_PUSH, static_cast<uint32_t>(value));
             typeStack.push(TYPE_INT);
-        }
-        else if (isFloat(token)) {
+        } else if (isFloat(token)) {
             float fval = token.toFloat();
             uint32_t fbits;
             memcpy(&fbits, &fval, sizeof(float));
             emitInstruction(OP_PUSH_FLOAT, fbits);
             typeStack.push(TYPE_FLOAT);
-        }
-        else if (isBool(token)) {
+        } else if (isBool(token)) {
             bool bval = (token == "true");
             emitInstruction(OP_PUSH_BOOL, bval);
             typeStack.push(TYPE_BOOL);
-        }
-        else if (isQuotedString(token)) {
+        } else if (isQuotedString(token)) {
             String str = token.substring(1, token.length() - 1);
-            if (!validateString(str)) str = "";
+            if (!validateString(str))
+                str = "";
             int str_id = addString(str);
             emitInstruction(OP_PUSH_STRING, str_id);
             typeStack.push(TYPE_STRING);
-        }
-        else if (token == "UNARY_NOT") {
+        } else if (token == "UNARY_NOT") {
             if (typeStack.empty()) {
                 Serial.println("ERROR: Type stack underflow in UNARY_NOT");
                 compile_error = true;
                 return TYPE_ANY;
             }
-            XenoDataType operand = typeStack.top(); typeStack.pop();
+            XenoDataType operand = typeStack.top();
+            typeStack.pop();
             if (!isValidUnaryOp(operand, OP_NOT)) {
                 Serial.println("ERROR: Invalid operand type for NOT");
                 compile_error = true;
@@ -427,14 +577,14 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             }
             emitInstruction(OP_NOT);
             typeStack.push(TYPE_BOOL);
-        }
-        else if (token == "UNARY_NEG") {
+        } else if (token == "UNARY_NEG") {
             if (typeStack.empty()) {
                 Serial.println("ERROR: Type stack underflow in UNARY_NEG");
                 compile_error = true;
                 return TYPE_ANY;
             }
-            XenoDataType operand = typeStack.top(); typeStack.pop();
+            XenoDataType operand = typeStack.top();
+            typeStack.pop();
             if (!isValidUnaryOp(operand, OP_NEG)) {
                 Serial.println("ERROR: Negation requires numeric operand");
                 compile_error = true;
@@ -442,8 +592,7 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             }
             emitInstruction(OP_NEG);
             typeStack.push(operand);
-        }
-        else if (isValidVariable(token)) {
+        } else if (isValidVariable(token)) {
             auto it = variable_map.find(token);
             if (it == variable_map.end()) {
                 Serial.print("ERROR: Variable '");
@@ -456,36 +605,49 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
             int var_index = getVariableIndex(token);
             emitInstruction(OP_LOAD, var_index);
             typeStack.push(varType);
-        }
-        // ---- БИНАРНЫЕ ОПЕРАТОРЫ ----
-        else if (token == "+" || token == "-" || token == "*" || token == "/" ||
-                 token == "%" || token == "^" || token == "==" || token == "!=" ||
-                 token == "<" || token == ">" || token == "<=" || token == ">=" ||
-                 token == "&&" || token == "||") {
+        } else if (token == "+" || token == "-" || token == "*" || token == "/" || token == "%" || token == "^" ||
+                   token == "==" || token == "!=" || token == "<" || token == ">" || token == "<=" || token == ">=" ||
+                   token == "&&" || token == "||") {
             if (typeStack.size() < 2) {
                 Serial.print("ERROR: Type stack underflow for binary operator ");
                 Serial.println(token);
                 compile_error = true;
                 return TYPE_ANY;
             }
-            XenoDataType right = typeStack.top(); typeStack.pop();
-            XenoDataType left  = typeStack.top(); typeStack.pop();
+            XenoDataType right = typeStack.top();
+            typeStack.pop();
+            XenoDataType left = typeStack.top();
+            typeStack.pop();
 
             uint8_t opcode;
-            if (token == "+") opcode = OP_ADD;
-            else if (token == "-") opcode = OP_SUB;
-            else if (token == "*") opcode = OP_MUL;
-            else if (token == "/") opcode = OP_DIV;
-            else if (token == "%") opcode = OP_MOD;
-            else if (token == "^") opcode = OP_POW;
-            else if (token == "==") opcode = OP_EQ;
-            else if (token == "!=") opcode = OP_NEQ;
-            else if (token == "<") opcode = OP_LT;
-            else if (token == ">") opcode = OP_GT;
-            else if (token == "<=") opcode = OP_LTE;
-            else if (token == ">=") opcode = OP_GTE;
-            else if (token == "&&") opcode = OP_AND;
-            else if (token == "||") opcode = OP_OR;
+            if (token == "+")
+                opcode = OP_ADD;
+            else if (token == "-")
+                opcode = OP_SUB;
+            else if (token == "*")
+                opcode = OP_MUL;
+            else if (token == "/")
+                opcode = OP_DIV;
+            else if (token == "%")
+                opcode = OP_MOD;
+            else if (token == "^")
+                opcode = OP_POW;
+            else if (token == "==")
+                opcode = OP_EQ;
+            else if (token == "!=")
+                opcode = OP_NEQ;
+            else if (token == "<")
+                opcode = OP_LT;
+            else if (token == ">")
+                opcode = OP_GT;
+            else if (token == "<=")
+                opcode = OP_LTE;
+            else if (token == ">=")
+                opcode = OP_GTE;
+            else if (token == "&&")
+                opcode = OP_AND;
+            else if (token == "||")
+                opcode = OP_OR;
             else {
                 Serial.print("ERROR: Unknown binary operator ");
                 Serial.println(token);
@@ -510,18 +672,21 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
                 return TYPE_ANY;
             }
             typeStack.push(resultType);
-        }
-        // ---- МАТЕМАТИЧЕСКИЕ ФУНКЦИИ (специальные скобки) ----
-        else {
+        } else {
             bool function_processed = false;
             if (token.startsWith("CALL:")) {
                 auto native = native_functions.find(token.substring(5));
                 if (native != native_functions.end()) {
                     const auto& function = native->second;
-                    if (typeStack.size() < function.parameters.size()) { compile_error = true; return TYPE_ANY; }
+                    if (typeStack.size() < function.parameters.size()) {
+                        compile_error = true;
+                        return TYPE_ANY;
+                    }
                     for (size_t i = function.parameters.size(); i > 0; --i) {
                         if (!xenoMatchesType(function.parameters[i - 1], typeStack.top())) {
-                            Serial.println("ERROR: Native function argument type mismatch"); compile_error = true; return TYPE_ANY;
+                            Serial.println("ERROR: Native function argument type mismatch");
+                            compile_error = true;
+                            return TYPE_ANY;
                         }
                         typeStack.pop();
                     }
@@ -542,7 +707,7 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
                     return TYPE_ANY;
                 }
                 const FunctionInfo& funcInfo = it->second;
-                if (typeStack.size() < (size_t)funcInfo.arity) {
+                if (typeStack.size() < static_cast<size_t>(funcInfo.arity)) {
                     Serial.print("ERROR: Not enough arguments for function '");
                     Serial.print(funcName);
                     Serial.print("' (expected ");
@@ -559,8 +724,7 @@ XenoDataType XenoCompiler::compilePostfix(const std::vector<String>& postfix) {
                 int funcNameIndex = addString(funcName);
                 emitInstruction(OP_CALL, funcNameIndex);
                 typeStack.push(TYPE_ANY);
-            }
-            else if (!function_processed) {
+            } else if (!function_processed) {
                 Serial.print("ERROR: Unknown operator in expression: ");
                 Serial.println(token);
                 compile_error = true;
@@ -593,6 +757,8 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
     String var_name = args.substring(0, space);
     String expression = args.substring(space + 1);
     var_name.trim();
+    if (!inside_function_declaration)
+        var_name = qualifyName(var_name);
     expression.trim();
 
     if (!validateVariableName(var_name)) {
@@ -604,6 +770,8 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
         return;
     }
 
+    if (inside_function_declaration && std::find(local_names.begin(), local_names.end(), var_name) == local_names.end())
+        is_array.erase(var_name);
     if (is_array.find(var_name) != is_array.end()) {
         Serial.print("ERROR: Use 'array set' for array elements at line ");
         Serial.println(line_number);
@@ -612,10 +780,15 @@ void XenoCompiler::handleSetCommand(const String& args, int line_number) {
     }
 
     XenoDataType exprType = compileExpressionWithType(expression);
-    if (compile_error) return;
+    if (compile_error)
+        return;
 
     auto it = variable_map.find(var_name);
-    bool var_exists = (it != variable_map.end());
+    bool var_exists =
+        it != variable_map.end() &&
+        (!inside_function_declaration || std::find(local_names.begin(), local_names.end(), var_name) != local_names.end());
+    if (inside_function_declaration && !var_exists)
+        local_names.push_back(var_name);
     XenoDataType varType;
     if (var_exists) {
         varType = it->second.type;
@@ -665,7 +838,9 @@ void XenoCompiler::handleAnalogWrite(const String& args, int line_number) {
     }
     long pin_number = pinStr.toInt();
     if (pin_number < 0 || pin_number > 255) {
-        Serial.println("ERROR: Pin out of range"); compile_error = true; return;
+        Serial.println("ERROR: Pin out of range");
+        compile_error = true;
+        return;
     }
     uint8_t pin = static_cast<uint8_t>(pin_number);
     if (!security.isPinAllowed(pin)) {
@@ -676,7 +851,8 @@ void XenoCompiler::handleAnalogWrite(const String& args, int line_number) {
     }
 
     XenoDataType valType = compileExpressionWithType(valStr);
-    if (compile_error) return;
+    if (compile_error)
+        return;
     if (!isNumericType(valType)) {
         Serial.print("ERROR: analogWrite value must be numeric at line ");
         Serial.println(line_number);
@@ -711,6 +887,8 @@ void XenoCompiler::handleArrayCommand(const String& args, int line_number) {
         String var_name = rest.substring(0, secondSpace);
         String sizeStr = rest.substring(secondSpace + 1);
         var_name.trim();
+        if (!inside_function_declaration)
+            var_name = qualifyName(var_name);
         sizeStr.trim();
         if (!validateVariableName(var_name)) {
             Serial.print("ERROR: Invalid array name at line ");
@@ -735,10 +913,11 @@ void XenoCompiler::handleArrayCommand(const String& args, int line_number) {
         emitInstruction(OP_ARRAY_NEW);
         int var_index = getVariableIndex(var_name);
         emitInstruction(OP_STORE, var_index);
+        if (inside_function_declaration)
+            local_names.push_back(var_name);
         is_array[var_name] = true;
         variable_map[var_name] = XenoValue::makeArray(0);
-    }
-    else if (subCmd == "set") {
+    } else if (subCmd == "set") {
         int first = rest.indexOf(' ');
         if (first < 0) {
             Serial.print("ERROR: array set requires name, index and value at line ");
@@ -746,7 +925,7 @@ void XenoCompiler::handleArrayCommand(const String& args, int line_number) {
             compile_error = true;
             return;
         }
-        String var_name = rest.substring(0, first);
+        String var_name = resolveName(rest.substring(0, first));
         String rest2 = rest.substring(first + 1);
         rest2.trim();
         int second = rest2.indexOf(' ');
@@ -785,16 +964,15 @@ void XenoCompiler::handleArrayCommand(const String& args, int line_number) {
         emitInstruction(OP_LOAD, var_index);
         emitInstruction(OP_PUSH, static_cast<uint32_t>(index));
         compileExpression(valueStr);
-        if (compile_error) return;
+        if (compile_error)
+            return;
         emitInstruction(OP_ARRAY_SET);
-    }
-    else if (subCmd == "get") {
+    } else if (subCmd == "get") {
         Serial.print("ERROR: 'array get' should be used inside expressions, not as a command at line ");
         Serial.println(line_number);
         compile_error = true;
-    }
-    else if (subCmd == "len") {
-        String var_name = rest;
+    } else if (subCmd == "len") {
+        String var_name = resolveName(rest);
         var_name.trim();
         if (!validateVariableName(var_name)) {
             Serial.print("ERROR: Invalid array name at line ");
@@ -813,8 +991,7 @@ void XenoCompiler::handleArrayCommand(const String& args, int line_number) {
         int var_index = getVariableIndex(var_name);
         emitInstruction(OP_LOAD, var_index);
         emitInstruction(OP_ARRAY_LEN);
-    }
-    else {
+    } else {
         Serial.print("ERROR: Unknown array subcommand at line ");
         Serial.println(line_number);
         compile_error = true;
@@ -832,7 +1009,9 @@ void XenoCompiler::handleAnalogRead(const String& args, int line_number) {
     }
     long pin_number = pinStr.toInt();
     if (pin_number < 0 || pin_number > 255) {
-        Serial.println("ERROR: Pin out of range"); compile_error = true; return;
+        Serial.println("ERROR: Pin out of range");
+        compile_error = true;
+        return;
     }
     uint8_t pin = static_cast<uint8_t>(pin_number);
     if (!security.isPinAllowed(pin)) {
@@ -855,7 +1034,9 @@ void XenoCompiler::handleDigitalRead(const String& args, int line_number) {
     }
     long pin_number = pinStr.toInt();
     if (pin_number < 0 || pin_number > 255) {
-        Serial.println("ERROR: Pin out of range"); compile_error = true; return;
+        Serial.println("ERROR: Pin out of range");
+        compile_error = true;
+        return;
     }
     uint8_t pin = static_cast<uint8_t>(pin_number);
     if (!security.isPinAllowed(pin)) {
@@ -881,7 +1062,11 @@ bool XenoCompiler::validateString(const String& str) {
 }
 
 bool XenoCompiler::validateVariableName(const String& name) {
-    if (isBool(name)) { Serial.println("ERROR: Reserved variable name"); compile_error = true; return false; }
+    if (isBool(name)) {
+        Serial.println("ERROR: Reserved variable name");
+        compile_error = true;
+        return false;
+    }
     if (name.length() > security_config.getMaxVariableNameLength()) {
         Serial.println("ERROR: Variable name too long");
         return false;
@@ -897,11 +1082,14 @@ String XenoCompiler::cleanLine(const String& line) {
     String cleaned = line;
     bool quoted = false;
     for (size_t i = 0; i < cleaned.length(); ++i) {
-        if (cleaned[i] == '"') quoted = !quoted;
+        if (cleaned[i] == '"')
+            quoted = !quoted;
         if (!quoted && cleaned[i] == '/' && i + 1 < cleaned.length() && cleaned[i + 1] == '/') {
-            cleaned = cleaned.substring(0, i); break;
+            cleaned = cleaned.substring(0, i);
+            break;
         }
-        if (!quoted && cleaned[i] == '\t') cleaned[i] = ' ';
+        if (!quoted && cleaned[i] == '\t')
+            cleaned[i] = ' ';
     }
     cleaned.trim();
     return cleaned;
@@ -913,7 +1101,8 @@ int XenoCompiler::addString(const String& str) {
     }
 
     for (int i = string_table.size() - 1; i >= 0; --i) {
-        if (string_table[i] == str) return i;
+        if (string_table[i] == str)
+            return i;
     }
 
     if (string_table.size() >= 65535) {
@@ -930,43 +1119,54 @@ int XenoCompiler::getVariableIndex(const String& var_name) {
 }
 
 bool XenoCompiler::isInteger(const String& str) {
-    if (str.isEmpty() || str.length() > 16) return false;
+    if (str.isEmpty() || str.length() > 16)
+        return false;
 
     const char* cstr = str.c_str();
     size_t start = 0;
-    if (cstr[0] == '-') start = 1;
-    if (start == str.length()) return false;
+    if (cstr[0] == '-')
+        start = 1;
+    if (start == str.length())
+        return false;
 
     for (size_t i = start; i < str.length(); ++i) {
-        if (!isdigit(cstr[i])) return false;
+        if (!isdigit(cstr[i]))
+            return false;
     }
 
     int64_t value = 0;
     for (size_t i = start; i < str.length(); ++i) {
         value = value * 10 + (str[i] - '0');
-        if (value > (start ? 2147483648LL : 2147483647LL)) return false;
+        if (value > (start ? 2147483648LL : 2147483647LL))
+            return false;
     }
     return true;
 }
 
 bool XenoCompiler::isFloat(const String& str) {
-    if (str.isEmpty() || str.length() > 32) return false;
+    if (str.isEmpty() || str.length() > 32)
+        return false;
 
     const char* cstr = str.c_str();
     bool has_decimal = false;
     bool has_digit = false;
     size_t start = 0;
 
-    if (cstr[0] == '-') start = 1;
-    if (start == str.length()) return false;
+    if (cstr[0] == '-')
+        start = 1;
+    if (start == str.length())
+        return false;
 
     for (size_t i = start; i < str.length(); ++i) {
         if (cstr[i] == '.') {
-            if (has_decimal) return false;
+            if (has_decimal)
+                return false;
             has_decimal = true;
         } else if (!isdigit(cstr[i])) {
             return false;
-        } else { has_digit = true; }
+        } else {
+            has_digit = true;
+        }
     }
     return has_decimal && has_digit;
 }
@@ -976,37 +1176,45 @@ bool XenoCompiler::isBool(const String& str) {
 }
 
 bool XenoCompiler::isQuotedString(const String& str) {
-    return str.length() >= 2 &&
-           str[0] == '"' &&
-           str[str.length() - 1] == '"';
+    return str.length() >= 2 && str[0] == '"' && str[str.length() - 1] == '"';
 }
 
 bool XenoCompiler::isValidVariable(const String& str) {
-    if (str.isEmpty() || str.length() > security_config.getMaxVariableNameLength()) return false;
+    if (str.isEmpty() || str.length() > security_config.getMaxVariableNameLength())
+        return false;
 
     const char first = str[0];
-    if (!isalpha(first) && first != '_') return false;
+    if (!isalpha(first) && first != '_')
+        return false;
 
     for (size_t i = 1; i < str.length(); ++i) {
         const char c = str[i];
-        if (!isalnum(c) && c != '_') return false;
+        if (c == '.') {
+            if (i + 1 >= str.length() || !(isalpha(str[i + 1]) || str[i + 1] == '_'))
+                return false;
+        } else if (!isalnum(c) && c != '_')
+            return false;
     }
     return true;
 }
 
 bool XenoCompiler::isComparisonOperator(const String& str) {
-    return str == "==" || str == "!=" ||
-           str == "<"  || str == ">"  ||
-           str == "<=" || str == ">=";
+    return str == "==" || str == "!=" || str == "<" || str == ">" || str == "<=" || str == ">=";
 }
 
 int XenoCompiler::getPrecedence(const String& op) {
-    if (op == "||") return 1;
-    if (op == "&&") return 2;
-    if (isComparisonOperator(op)) return 3;
-    if (op == "+" || op == "-") return 4;
-    if (op == "*" || op == "/" || op == "%") return 5;
-    if (op == "^") return 6;
+    if (op == "||")
+        return 1;
+    if (op == "&&")
+        return 2;
+    if (isComparisonOperator(op))
+        return 3;
+    if (op == "+" || op == "-")
+        return 4;
+    if (op == "*" || op == "/" || op == "%")
+        return 5;
+    if (op == "^")
+        return 6;
     return 0;
 }
 
@@ -1019,11 +1227,20 @@ std::vector<String> XenoCompiler::infixToPostfix(const std::vector<String>& toke
     std::vector<String> output;
     size_t pos = 0;
     std::function<void(int, unsigned)> parse;
-    auto fail = [&]() { Serial.println("ERROR: Invalid expression or function arguments"); compile_error = true; };
+    auto fail = [&]() {
+        Serial.println("ERROR: Invalid expression or function arguments");
+        compile_error = true;
+    };
     parse = [&](int minimum, unsigned depth) {
-        if (compile_error) return;
-        if (pos >= tokens.size() || depth > security_config.getMaxExpressionDepth()) { fail(); return; }
+        if (compile_error)
+            return;
+        if (pos >= tokens.size() || depth > security_config.getMaxExpressionDepth()) {
+            fail();
+            return;
+        }
         String token = tokens[pos++];
+        if (isValidVariable(token) && !isBool(token))
+            token = resolveName(token);
         if (token == "-" && pos < tokens.size() && isInteger("-" + tokens[pos])) {
             output.push_back("-" + tokens[pos++]);
         } else if (token == "-" || token == "!") {
@@ -1031,39 +1248,57 @@ std::vector<String> XenoCompiler::infixToPostfix(const std::vector<String>& toke
             output.push_back(token == "-" ? "UNARY_NEG" : "UNARY_NOT");
         } else if (token == "(") {
             parse(1, depth + 1);
-            if (pos >= tokens.size() || tokens[pos++] != ")") { fail(); return; }
+            if (pos >= tokens.size() || tokens[pos++] != ")") {
+                fail();
+                return;
+            }
         } else if (isValidVariable(token) && pos < tokens.size() && tokens[pos] == "(") {
             ++pos;
             int arity = -1;
             auto it = functions.find(token);
-            if (it != functions.end()) arity = it->second.arity;
+            if (it != functions.end())
+                arity = it->second.arity;
             auto native = native_functions.find(token);
-            if (native != native_functions.end()) arity = native->second.parameters.size();
+            if (native != native_functions.end())
+                arity = native->second.parameters.size();
             int count = 0;
             if (pos < tokens.size() && tokens[pos] != ")") {
                 do {
-                    if (count) ++pos;
+                    if (count)
+                        ++pos;
                     parse(1, depth + 1);
                     ++count;
                 } while (!compile_error && pos < tokens.size() && tokens[pos] == ",");
             }
-            if (compile_error || pos >= tokens.size() || tokens[pos++] != ")" || count != arity) { fail(); return; }
+            if (compile_error || pos >= tokens.size() || tokens[pos++] != ")" || count != arity) {
+                fail();
+                return;
+            }
             output.push_back("CALL:" + token);
         } else if (isInteger(token) || isFloat(token) || isBool(token) || isQuotedString(token) || isValidVariable(token)) {
             output.push_back(token);
-        } else { fail(); return; }
+        } else {
+            fail();
+            return;
+        }
         while (!compile_error && pos < tokens.size()) {
             String op = tokens[pos];
             int precedence = getPrecedence(op);
-            if (precedence < minimum) break;
+            if (precedence < minimum)
+                break;
             ++pos;
+            if (op == "&&" || op == "||")
+                output.push_back(op == "&&" ? "SC_AND_BEGIN" : "SC_OR_BEGIN");
             parse(precedence + (isRightAssociative(op) ? 0 : 1), depth + 1);
-            output.push_back(op);
+            output.push_back((op == "&&" || op == "||") ? "SC_END" : op);
         }
     };
-    if (tokens.size() > 100) fail();
-    else parse(1, 0);
-    if (pos != tokens.size()) fail();
+    if (tokens.size() > 100)
+        fail();
+    else
+        parse(1, 0);
+    if (pos != tokens.size())
+        fail();
     return output;
 }
 
@@ -1113,9 +1348,7 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
 
         if (i + 1 < expr.length()) {
             String twoChar = expr.substring(i, i + 2);
-            if (twoChar == "==" || twoChar == "!=" ||
-                twoChar == "<=" || twoChar == ">=" ||
-                twoChar == "&&" || twoChar == "||") {
+            if (twoChar == "==" || twoChar == "!=" || twoChar == "<=" || twoChar == ">=" || twoChar == "&&" || twoChar == "||") {
                 if (!currentToken.isEmpty()) {
                     tokens.push_back(currentToken);
                     currentToken = "";
@@ -1126,10 +1359,8 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
             }
         }
 
-        if (c == '+' || c == '-' || c == '*' || c == '/' ||
-            c == '%' || c == '^' || c == '<' || c == '>' ||
-            c == '(' || c == ')' || c == '!' || c == '[' || c == ']' ||
-            c == ',') {
+        if (c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '^' || c == '<' || c == '>' || c == '(' ||
+            c == ')' || c == '!' || c == '[' || c == ']' || c == ',') {
             if (!currentToken.isEmpty()) {
                 tokens.push_back(currentToken);
                 currentToken = "";
@@ -1140,7 +1371,10 @@ std::vector<String> XenoCompiler::tokenizeExpression(const String& expr) {
         }
     }
 
-    if (inQuotes) { Serial.println("ERROR: Unterminated string"); compile_error = true; }
+    if (inQuotes) {
+        Serial.println("ERROR: Unterminated string");
+        compile_error = true;
+    }
     if (!currentToken.isEmpty()) {
         tokens.push_back(currentToken);
     }
@@ -1164,6 +1398,7 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
 
     String funcName = args.substring(0, openParen);
     funcName.trim();
+    funcName = qualifyName(funcName);
     if (!validateVariableName(funcName)) {
         Serial.print("ERROR: Invalid function name '");
         Serial.print(funcName);
@@ -1173,8 +1408,7 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
         return;
     }
 
-    if (functions.find(funcName) != functions.end() &&
-        (collecting_signatures || functions[funcName].address != -1)) {
+    if (functions.find(funcName) != functions.end() && (collecting_signatures || functions[funcName].address != -1)) {
         Serial.print("ERROR: Function '");
         Serial.print(funcName);
         Serial.print("' already defined at line ");
@@ -1184,12 +1418,18 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     }
 
     if (native_functions.find(funcName) != native_functions.end()) {
-        Serial.println("ERROR: Function name conflicts with imported library"); compile_error = true; return;
+        Serial.println("ERROR: Function name conflicts with imported library");
+        compile_error = true;
+        return;
     }
     String paramsStr = args.substring(openParen + 1, closeParen);
     paramsStr.trim();
     std::vector<String> parameters;
-    if (paramsStr.endsWith(",")) { Serial.println("ERROR: Empty parameter"); compile_error = true; return; }
+    if (paramsStr.endsWith(",")) {
+        Serial.println("ERROR: Empty parameter");
+        compile_error = true;
+        return;
+    }
     if (!paramsStr.isEmpty()) {
         int start = 0;
         while (start < paramsStr.length()) {
@@ -1203,7 +1443,11 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
                 start = paramsStr.length();
             }
             param.trim();
-            if (param.isEmpty()) { Serial.println("ERROR: Empty parameter"); compile_error = true; return; }
+            if (param.isEmpty()) {
+                Serial.println("ERROR: Empty parameter");
+                compile_error = true;
+                return;
+            }
             if (!param.isEmpty()) {
                 if (!validateVariableName(param)) {
                     Serial.print("ERROR: Invalid parameter name '");
@@ -1235,7 +1479,8 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     funcInfo.address = collecting_signatures ? -1 : -2;
 
     functions[funcName] = funcInfo;
-    if (collecting_signatures) return;
+    if (collecting_signatures)
+        return;
 
     inside_function_declaration = true;
     pending_function = funcInfo;
@@ -1245,7 +1490,9 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
     saved_variables = variable_map;
     saved_arrays = is_array;
     function_param_names = parameters;
+    local_names = parameters;
     for (const String& param : parameters) {
+        is_array.erase(param);
         variable_map[param] = XenoValue();
         variable_map[param].type = TYPE_ANY;
     }
@@ -1257,7 +1504,8 @@ void XenoCompiler::parseFunctionDeclaration(const String& args, int line_number)
 
 void XenoCompiler::compileLine(const String& line, int line_number) {
     String cleanedLine = cleanLine(line);
-    if (cleanedLine.isEmpty()) return;
+    if (cleanedLine.isEmpty())
+        return;
 
     if (cleanedLine.length() > 512) {
         Serial.print("ERROR: Line too long at line ");
@@ -1273,12 +1521,49 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
     command.toLowerCase();
 
     if (expanding_imports) {
-        if (command == "import") handleImport(args, line_number);
-        else expanded_source += cleanedLine + "\n";
+        if (command == "namespace") {
+            if (!validateVariableName(args)) {
+                compile_error = true;
+                return;
+            }
+            namespaces.push_back(args);
+        } else if (command == "endnamespace") {
+            if (namespaces.empty()) {
+                compile_error = true;
+                return;
+            }
+            namespaces.pop_back();
+        }
+        if (command == "import")
+            handleImport(args, line_number);
+        else
+            expanded_source += cleanedLine + "\n";
         return;
     }
     if ((command == "endfunc" || command == "endif" || command == "endwhile" || command == "endfor") && !args.isEmpty()) {
-        Serial.println("ERROR: Unexpected arguments after block terminator"); compile_error = true; return;
+        Serial.println("ERROR: Unexpected arguments after block terminator");
+        compile_error = true;
+        return;
+    }
+    if (command == "namespace" || command == "endnamespace") {
+        if (inside_function_declaration || !block_stack.empty()) {
+            compile_error = true;
+            return;
+        }
+        if (command == "namespace") {
+            if (!validateVariableName(args)) {
+                compile_error = true;
+                return;
+            }
+            namespaces.push_back(args);
+        } else {
+            if (!args.isEmpty() || namespaces.empty()) {
+                compile_error = true;
+                return;
+            }
+            namespaces.pop_back();
+        }
+        return;
     }
     // ---- Обработка import ----
     if (command == "import") {
@@ -1290,14 +1575,18 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
     if (inside_function_declaration) {
         if (command == "endfunc") {
             if (!if_chain_stack.empty() || !loop_stack.empty() || !while_stack.empty()) {
-                Serial.println("ERROR: Unclosed block in function"); compile_error = true; return;
+                Serial.println("ERROR: Unclosed block in function");
+                compile_error = true;
+                return;
             }
             emitInstruction(OP_RETURN, 0);
             inside_function_declaration = false;
 
             int offset = function_code.size();
             for (auto& instr : current_function_code) {
-                if (instr.opcode == OP_JUMP || instr.opcode == OP_JUMP_IF) instr.arg1 += offset;
+                if (instr.opcode == OP_JUMP || instr.opcode == OP_JUMP_IF || instr.opcode == OP_SC_AND ||
+                    instr.opcode == OP_SC_OR)
+                    instr.arg1 += offset;
             }
             function_code.insert(function_code.end(), current_function_code.begin(), current_function_code.end());
             auto it = functions.find(pending_function.name);
@@ -1314,7 +1603,8 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
         } else if (command == "return") {
             if (!args.isEmpty()) {
                 compileExpression(args);
-                if (compile_error) return;
+                if (compile_error)
+                    return;
             }
             emitInstruction(OP_RETURN, args.isEmpty() ? 0 : 1);
             return;
@@ -1324,20 +1614,26 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
     }
 
     if (command == "else" || command == "endif" || command == "endfor" || command == "endwhile") {
-        String expected = (command == "else" || command == "endif") ? "if" :
-                          (command == "endfor" ? "for" : "while");
+        String expected = (command == "else" || command == "endif") ? "if" : (command == "endfor" ? "for" : "while");
         if (block_stack.empty() || block_stack.back() != expected) {
-            Serial.println("ERROR: Mismatched control block"); compile_error = true; return;
+            Serial.println("ERROR: Mismatched control block");
+            compile_error = true;
+            return;
         }
-        if (command != "else") block_stack.pop_back();
+        if (command != "else")
+            block_stack.pop_back();
     }
     if (command == "endfunc" || (command == "func" && inside_function_declaration)) {
-        Serial.println("ERROR: Invalid function boundary"); compile_error = true; return;
+        Serial.println("ERROR: Invalid function boundary");
+        compile_error = true;
+        return;
     }
     // ---- Обработка FUNC (вне функции) ----
     if (command == "func" && !inside_function_declaration) {
         if (!if_chain_stack.empty() || !loop_stack.empty() || !while_stack.empty()) {
-            Serial.println("ERROR: Function declaration inside control block"); compile_error = true; return;
+            Serial.println("ERROR: Function declaration inside control block");
+            compile_error = true;
+            return;
         }
         args.trim();
         parseFunctionDeclaration(args, line_number);
@@ -1356,8 +1652,12 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
     bool simple_command_found = false;
     for (size_t i = 0; i < simple_commands_count; i++) {
         if (command == simple_commands[i].name) {
-            if (!args.isEmpty()) { Serial.println("ERROR: Unexpected command arguments"); compile_error = true; return; }
-            emitInstruction(simple_commands[i].opcode);
+            if (!args.isEmpty()) {
+                Serial.println("ERROR: Unexpected command arguments");
+                compile_error = true;
+                return;
+            }
+            emitInstruction(simple_commands[i].opcode, simple_commands[i].opcode == OP_HALT ? 1 : 0);
             simple_command_found = true;
             break;
         }
@@ -1386,7 +1686,7 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
 
     if (command == "print") {
         String text = args;
-        String var_name = extractVariableName(text);
+        String var_name = resolveName(extractVariableName(text));
         if (!var_name.isEmpty()) {
             if (isValidVariable(var_name)) {
                 int var_index = getVariableIndex(var_name);
@@ -1415,7 +1715,11 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             state_str.trim();
             state_str.toLowerCase();
 
-            if (!isInteger(pin_str)) { Serial.println("ERROR: Invalid LED pin"); compile_error = true; return; }
+            if (!isInteger(pin_str)) {
+                Serial.println("ERROR: Invalid LED pin");
+                compile_error = true;
+                return;
+            }
             int pin = pin_str.toInt();
             if (pin < 0 || pin > 255) {
                 Serial.print("ERROR: Invalid pin number at line ");
@@ -1437,7 +1741,11 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             Serial.println(line_number);
         }
     } else if (command == "delay") {
-        if (!isInteger(args)) { Serial.println("ERROR: Invalid delay"); compile_error = true; return; }
+        if (!isInteger(args)) {
+            Serial.println("ERROR: Invalid delay");
+            compile_error = true;
+            return;
+        }
         int delay_time = args.toInt();
         if (delay_time < 0 || delay_time > 60000) {
             Serial.print("WARNING: Delay time out of range at line ");
@@ -1449,13 +1757,15 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
         compileExpression(args);
         return;
     } else if (command == "input") {
-        String var_name = args;
+        String var_name = inside_function_declaration ? args : qualifyName(args);
         if (!validateVariableName(var_name)) {
             Serial.print("ERROR: Invalid variable name for input at line ");
             Serial.println(line_number);
             compile_error = true;
             return;
         }
+        if (inside_function_declaration)
+            local_names.push_back(var_name);
         variable_map[var_name] = XenoValue();
         variable_map[var_name].type = TYPE_ANY;
         int var_index = getVariableIndex(var_name);
@@ -1526,7 +1836,11 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
                 compile_error = true;
             }
         } else {
-            if (!trimmedArgs.isEmpty()) { Serial.println("ERROR: Unexpected ELSE arguments"); compile_error = true; return; }
+            if (!trimmedArgs.isEmpty()) {
+                Serial.println("ERROR: Unexpected ELSE arguments");
+                compile_error = true;
+                return;
+            }
             int jump_else = getCurrentAddress();
             emitInstruction(OP_JUMP, 0);
             IfContext& ctx = if_chain_stack.back();
@@ -1563,8 +1877,9 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             }
         }
     } else if (command == "while") {
+        control_loops.push_back(ControlLoop());
         block_stack.push_back("while");
-        if (while_stack.size() >= security_config.getMaxLoopDepth()) {
+        if (control_loops.size() > security_config.getMaxLoopDepth()) {
             Serial.print("ERROR: While loop nesting too deep at line ");
             Serial.println(line_number);
             compile_error = true;
@@ -1573,7 +1888,8 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
 
         int loop_start = getCurrentAddress();
         compileExpression(args);
-        if (compile_error) return;
+        if (compile_error)
+            return;
 
         int jump_if_addr = getCurrentAddress();
         emitInstruction(OP_JUMP_IF, 0);
@@ -1593,7 +1909,12 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
         LoopInfo info = while_stack.back();
         while_stack.pop_back();
 
+        for (int jump : control_loops.back().continues)
+            (*current_output)[jump].arg1 = info.start_address;
         emitInstruction(OP_JUMP, info.start_address);
+        for (int jump : control_loops.back().breaks)
+            (*current_output)[jump].arg1 = getCurrentAddress();
+        control_loops.pop_back();
 
         int end_addr = getCurrentAddress();
         if (info.condition_address < current_output->size()) {
@@ -1604,8 +1925,9 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             compile_error = true;
         }
     } else if (command == "for") {
+        control_loops.push_back(ControlLoop());
         block_stack.push_back("for");
-        if (loop_stack.size() >= security_config.getMaxLoopDepth()) {
+        if (control_loops.size() > security_config.getMaxLoopDepth()) {
             Serial.print("ERROR: Loop nesting too deep at line ");
             Serial.println(line_number);
             compile_error = true;
@@ -1633,7 +1955,8 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
 
             size_t validation_start = current_output->size();
             XenoDataType startType = compileExpressionWithType(start_expr);
-            if (compile_error) return;
+            if (compile_error)
+                return;
             if (!isNumericType(startType)) {
                 Serial.print("ERROR: FOR start value must be numeric at line ");
                 Serial.println(line_number);
@@ -1641,7 +1964,8 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
                 return;
             }
             XenoDataType endType = compileExpressionWithType(end_expr);
-            if (compile_error) return;
+            if (compile_error)
+                return;
             if (!isNumericType(endType)) {
                 Serial.print("ERROR: FOR end value must be numeric at line ");
                 Serial.println(line_number);
@@ -1650,6 +1974,8 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             }
 
             current_output->resize(validation_start);
+            if (inside_function_declaration)
+                local_names.push_back(var_name);
             variable_map[var_name] = createValueFromString("0", startType);
             int var_index = getVariableIndex(var_name);
             compileExpression(start_expr);
@@ -1679,10 +2005,11 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             LoopInfo loop_info = loop_stack.back();
             loop_stack.pop_back();
 
+            for (int jump : control_loops.back().continues)
+                (*current_output)[jump].arg1 = getCurrentAddress();
             emitInstruction(OP_LOAD, getVariableIndex(loop_info.var_name));
             auto var_it = variable_map.find(loop_info.var_name);
-            if (var_it != variable_map.end() &&
-                var_it->second.type == TYPE_FLOAT) {
+            if (var_it != variable_map.end() && var_it->second.type == TYPE_FLOAT) {
                 float increment = 1.0f;
                 uint32_t increment_bits;
                 memcpy(&increment_bits, &increment, sizeof(float));
@@ -1693,6 +2020,9 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             emitInstruction(OP_ADD);
             emitInstruction(OP_STORE, getVariableIndex(loop_info.var_name));
             emitInstruction(OP_JUMP, loop_info.start_address);
+            for (int jump : control_loops.back().breaks)
+                (*current_output)[jump].arg1 = getCurrentAddress();
+            control_loops.pop_back();
 
             if (loop_info.condition_address < current_output->size()) {
                 (*current_output)[loop_info.condition_address].arg1 = getCurrentAddress();
@@ -1702,9 +2032,18 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
             Serial.println(line_number);
             compile_error = true;
         }
+    } else if (command == "break" || command == "continue") {
+        if (control_loops.empty() || !args.isEmpty()) {
+            compile_error = true;
+            return;
+        }
+        auto& jumps = command == "break" ? control_loops.back().breaks : control_loops.back().continues;
+        jumps.push_back(getCurrentAddress());
+        emitInstruction(OP_JUMP);
     } else if (cleanedLine.indexOf('(') > 0 && cleanedLine.endsWith(")")) {
         compileExpression(cleanedLine);
-        if (!compile_error) emitInstruction(OP_POP);
+        if (!compile_error)
+            emitInstruction(OP_POP);
     } else {
         compile_error = true;
         Serial.print("ERROR: Unknown command at line ");
@@ -1715,10 +2054,14 @@ void XenoCompiler::compileLine(const String& line, int line_number) {
 }
 
 XenoDataType XenoCompiler::determineValueType(const String& value) {
-    if (isQuotedString(value)) return TYPE_STRING;
-    if (isFloat(value)) return TYPE_FLOAT;
-    if (isInteger(value)) return TYPE_INT;
-    if (isBool(value)) return TYPE_BOOL;
+    if (isQuotedString(value))
+        return TYPE_STRING;
+    if (isFloat(value))
+        return TYPE_FLOAT;
+    if (isInteger(value))
+        return TYPE_INT;
+    if (isBool(value))
+        return TYPE_BOOL;
     if (isValidVariable(value)) {
         auto it = variable_map.find(value);
         if (it != variable_map.end()) {
@@ -1744,8 +2087,7 @@ XenoValue XenoCompiler::createValueFromString(const String& str, XenoDataType ty
             value.float_val = str.toFloat();
             break;
         case TYPE_STRING:
-            value.string_index = addString(
-                str.substring(1, str.length() - 1));
+            value.string_index = addString(str.substring(1, str.length() - 1));
             break;
         case TYPE_BOOL:
             value.bool_val = (str == "true");
@@ -1776,8 +2118,12 @@ String XenoCompiler::extractVariableName(const String& text) {
     return text.startsWith("$") ? text.substring(1) : "";
 }
 
-const std::vector<XenoInstruction>& XenoCompiler::getBytecode() const { return bytecode; }
-const std::vector<String>& XenoCompiler::getStringTable() const { return string_table; }
+const std::vector<XenoInstruction>& XenoCompiler::getBytecode() const {
+    return bytecode;
+}
+const std::vector<String>& XenoCompiler::getStringTable() const {
+    return string_table;
+}
 
 void XenoCompiler::printCompiledCode() {
     Debugger::disassemble(bytecode, string_table, "Compiled Xeno Program", true);

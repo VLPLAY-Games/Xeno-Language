@@ -1,7 +1,9 @@
+性能の数値は旧ランタイムの測定値です。0.2.0 はメモリ管理と GC を含むため、対象ボードで再測定してください。
+
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 
-[![Version](https://img.shields.io/badge/Version-0.1.4-lightgrey.svg)](#)
+[![Version](https://img.shields.io/badge/Version-0.2.0-lightgrey.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-orange.svg)](#)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -40,7 +42,7 @@
 | 実行速度（C++比）           | ~26×遅い          | ~18×遅い *(概算)*        | ~20×遅い *(概算)*       | 🥇 基準                     |
 | メモリ使用（RAM）           | 低（約20 KB）     | 中（約30 KB）            | 中（約25 KB）           | 高（手動管理）              |
 | ファイル実行                | ✅ `.xeno` ファイル | ✅ `.py` ファイル        | ✅ `.lua` ファイル      | ⚠️ コンパイルのみ            |
-| ハードウェアアクセス (GPIO等)| ⚠️ 基本（LEDのみ、開発中） | ✅ 豊富                 | ✅ 豊富                 | ✅ 完全                      |
+| ハードウェアアクセス (GPIO等)| GPIO, UART, I²C, SPI, ADC, PWM | ✅ 豊富                 | ✅ 豊富                 | ✅ 完全                      |
 | 組み込みやすさ              | ⭐️⭐️⭐️⭐️⭐️        | ⭐️⭐️⭐️⭐️               | ⭐️⭐️⭐️⭐️               | ⭐️⭐️                       |
 | 言語の簡単さ                | ほどほど簡単       | 簡単                     | 中程度                  | 複雑                        |
 | C++プロジェクトへの埋め込み | ✅ 完全に埋め込み可 | ⚠️ 制限あり（別ランタイム） | ⚠️ 制限あり（別ランタイム） | —                          |
@@ -49,7 +51,7 @@
 > ⚡ **注記:**  
 > - **Xeno** の速度比は **ESP32-C3 @160 MHz** で計測されたものです。MicroPythonやLuaの値は概算で、ワークロードにより変動します。詳細は `benchmark.ino` を参照してください。  
 > - **Xenoの利点:** 多くのESP32ワークフローでのMicroPythonやLuaと異なり、**Xenoは既存のC++ファームウェアに直接組み込めます** — 別のインタプリタ用ファームウェアは不要です。  
-> - **GPIO注記:** 現在XenoのハードウェアアクセスはLED制御に限定されています。将来のアップデートで拡張予定です。
+> - **GPIO:** 0.2.0 は GPIO, UART, I²C, SPI, ADC, PWM のモジュールを提供します。詳細は [実行ガイド](docs/runtime-esp32.ru.md) を参照してください。
 
 ---
 
@@ -121,8 +123,8 @@ void loop() {
 - `led <pin> on|off` — 許可されたGPIOピンを切り替え。  
 - `delay <ms>` — ミリ秒単位で待機（上限あり）。  
 - 算術演算子: `+`, `-`, `*`, `/`, `%`, `^` (累乗)。  
-- 関数: `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`。  
-- 定数: `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`。  
+- 関数 (`import math` が必要): `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`。
+- 定数 (`import math` が必要): `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`。
 - 制御フロー: `if ... then ... else ... endif`, `for var = start to end ... endfor`。  
 - ブール値: `true`, `false`。  
 - 一行コメントは `//`。
@@ -164,7 +166,7 @@ endif
 
 ### 演算 & 比較
 - 算術: `+ - * / % ^`, `abs()`, `sqrt()`, `sin()`, `cos()`, `tan()`, `max()`, `min()`  
-- 定数: `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`
+- 定数 (`import math` が必要): `M_PI`, `M_E`, `M_TAU`, `M_SQRT2`, `M_SQRT3`, `P_LIGHT_SPEED`
 - 比較: `== != < > <= >=`  
 - 制御: `if/then/else/endif`, `for/endfor`  
 - 周辺機能: `print`, `led on/off`, `delay`
@@ -215,7 +217,7 @@ endif
 * `max_if_depth = 16`
 * `max_stack_size = 256`
 * `current_max_instructions = 10000`
-* `allowed_pins = { LED_BUILTIN }`
+* `allowed_pins = {}` — 許可するピンを明示的に設定してください。
 
 ### 最小／最大境界
 

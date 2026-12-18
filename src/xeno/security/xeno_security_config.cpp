@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "xeno_security_config.h"
+
+#include <vector>
 
 bool XenoSecurityConfig::validateSizeLimit(uint16_t value, uint16_t min_val, uint16_t max_val, const char* param_name) {
     if (value < min_val || value > max_val) {
@@ -39,8 +40,7 @@ bool XenoSecurityConfig::setMaxStringLength(uint16_t length) {
 }
 
 bool XenoSecurityConfig::setMaxVariableNameLength(uint16_t length) {
-    if (!validateSizeLimit(length, MIN_VARIABLE_NAME_LENGTH,
-                            MAX_VARIABLE_NAME_LENGTH_LIMIT, "MAX_VARIABLE_NAME_LENGTH")) {
+    if (!validateSizeLimit(length, MIN_VARIABLE_NAME_LENGTH, MAX_VARIABLE_NAME_LENGTH_LIMIT, "MAX_VARIABLE_NAME_LENGTH")) {
         return false;
     }
     max_variable_name_length = length;
@@ -135,16 +135,11 @@ bool XenoSecurityConfig::isPinAllowed(uint8_t pin) const {
 
 bool XenoSecurityConfig::validateConfig() const {
     XenoSecurityConfig temp = *this;
-    return temp.setMaxStringLength(max_string_length) &&
-           temp.setMaxVariableNameLength(max_variable_name_length) &&
-           temp.setMaxExpressionDepth(max_expression_depth) &&
-           temp.setMaxLoopDepth(max_loop_depth) &&
-           temp.setMaxIfDepth(max_if_depth) &&
-           temp.setMaxStackSize(max_stack_size) &&
-           temp.setCurrentMaxInstructions(current_max_instructions) &&
-           temp.setAllowedPins(allowed_pins) &&
-           temp.setMaxImportDepth(max_import_depth) &&
-           temp.setMaxImportCount(max_import_count);
+    return temp.setMaxStringLength(max_string_length) && temp.setMaxVariableNameLength(max_variable_name_length) &&
+           temp.setMaxExpressionDepth(max_expression_depth) && temp.setMaxLoopDepth(max_loop_depth) &&
+           temp.setMaxIfDepth(max_if_depth) && temp.setMaxStackSize(max_stack_size) &&
+           temp.setCurrentMaxInstructions(current_max_instructions) && temp.setAllowedPins(allowed_pins) &&
+           temp.setMaxImportDepth(max_import_depth) && temp.setMaxImportCount(max_import_count);
 }
 
 String XenoSecurityConfig::getSecurityLimitsInfo() const {

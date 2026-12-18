@@ -1,0 +1,41 @@
+name: ESP32 hardware soak
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Test duration in seconds (at least 60)
+        default: '86400'
+        required: true
+jobs:
+  soak:
+    runs-on: [self-hosted, xeno-esp32-hil]
+    timeout-minutes: 1500
+    concurrency:
+      group: esp32-hardware-stand
+      cancel-in-progress: false
+    env:
+      FQBN: ${{ vars.XENO_HIL_FQBN }}
+      PORT: ${{ vars.XENO_HIL_PORT }}
+      DURATION: ${{ inputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate stand configuration
+        run: test -n "$FQBN" && test -n "$PORT" && test -e "$PORT"
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Prepare pinned dependencies
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.7 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          python3 -m venv "$RUNNER_TEMP/xeno-hil-venv"
+          "$RUNNER_TEMP/xeno-hil-venv/bin/pip" install pyserial==3.5
+      - name: Compile and upload
+        run: |
+          arduino-cli compile --fqbn "$FQBN" --library "$PWD" examples/board_soak
+          arduino-cli upload --fqbn "$FQBN" --port "$PORT" examples/board_soak
+      - name: Run soak and record measurements
+        run: '"$RUNNER_TEMP/xeno-hil-venv/bin/python" tests/hardware/soak.py --port "$PORT" --seconds "$DURATION"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hardware-soak-result
+          path: soak-result.json

@@ -17,13 +17,15 @@
 #ifndef SRC_XENO_MAIN_XENO_VM_H_
 #define SRC_XENO_MAIN_XENO_VM_H_
 
-#include <vector>
 #include <map>
 #include <stack>
-#include "../xeno_common.h"
+#include <vector>
+
 #include "../libraries/xeno_library.h"
+#include "../runtime/xeno_events.h"
 #include "../security/xeno_security.h"
 #include "../security/xeno_security_config.h"
+#include "../xeno_common.h"
 
 class XenoVM {
  private:
@@ -36,12 +38,57 @@ class XenoVM {
     uint32_t stack_pointer;
     const uint32_t max_stack_size;
 
-    std::map<String, XenoValue> variables;       // Глобальные переменные
+    std::map<String, XenoValue> variables;  // Глобальные переменные
     std::vector<std::vector<XenoValue>> arrays;
     bool running;
     bool runtime_error;
+    bool main_finished = false;
+    bool sleeping = false;
+    uint32_t wake_time = 0;
+    bool waiting_input = false;
+    uint32_t input_started = 0;
+    uint32_t input_variable = 0;
+    String input_buffer;
+    XenoPeripherals* peripherals = nullptr;
+    size_t memory_limit = 128 * 1024;
+    size_t memory_peak = 0;
+    size_t transient_bytes = 0;
+    size_t static_strings = 0;
+    std::vector<bool> live_arrays;
+    std::vector<bool> live_strings;
+    struct Timer {
+        int32_t id;
+        uint32_t due;
+        uint32_t period;
+        int32_t event;
+    };
+    std::vector<Timer> timers;
+    int32_t next_timer = 1;
+    std::map<int32_t, String> event_handlers;
+    XenoEventQueue* event_queue = nullptr;
+    std::function<bool(int, int32_t, int)> watch_gpio;
+    std::function<bool(int)> unwatch_gpio;
+    std::function<void()> watchdog_hook;
+    std::function<uint32_t()> clock_ms = []() { return static_cast<uint32_t>(millis()); };
+    std::function<uint32_t()> clock_us = []() { return static_cast<uint32_t>(micros()); };
+    bool truthy(const XenoValue& value) const;
+    void fail(const char* message);
+    void suspend(uint32_t milliseconds);
+    void serviceTimers();
+    bool dispatchEvent();
+    bool serviceInput();
+    bool checkMemory(size_t extra = 0);
+    size_t memoryUsage() const;
+    size_t collectGarbage();
+    XenoValue makeArray(size_t size);
+    uint32_t tick(uint32_t instructions, uint32_t microseconds);
+    int32_t addTimer(uint32_t delay, bool repeat, int32_t event);
+    bool cancelTimer(int32_t id);
+    bool bindEvent(int32_t event, const String& handler);
     std::map<String, XenoNativeFunction> native_functions;
     uint32_t instruction_count;
+    uint32_t segment_instructions = 0;
+    std::vector<XenoValue> native_roots;
     uint32_t max_instructions;
     uint32_t iteration_count;
     static const uint32_t MAX_ITERATIONS = 100000;
@@ -114,6 +161,7 @@ class XenoVM {
     void handlePushOp(const XenoInstruction& instr, XenoDataType type);
 
     // Новые обработчики
+    void handleSHORT_CIRCUIT(const XenoInstruction& instr);
     void handleAND(const XenoInstruction& instr);
     void handleOR(const XenoInstruction& instr);
     void handleNOT(const XenoInstruction& instr);
@@ -136,8 +184,7 @@ class XenoVM {
     explicit XenoVM(XenoSecurityConfig& config);
     ~XenoVM();
     void setMaxInstructions(uint32_t max_instr);
-    void loadProgram(const std::vector<XenoInstruction>& bytecode,
-                    const std::vector<String>& strings, bool less_output = true);
+    void loadProgram(const std::vector<XenoInstruction>& bytecode, const std::vector<String>& strings, bool less_output = true);
     void setFunctionTable(const std::map<String, FunctionInfo>& functions);
     bool step();
     void run(bool less_output = true);
