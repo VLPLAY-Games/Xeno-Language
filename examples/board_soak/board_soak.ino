@@ -6,6 +6,7 @@ XenoLanguage xeno;
 uint32_t processed = 0, expected = 0, baseline = 0, previous_report = 0;
 uint32_t failures = 0;
 bool pending = false;
+bool handlers_ready = false;
 uint32_t pending_sequence = 0;
 
 void setup() {
@@ -32,6 +33,15 @@ void setup() {
         ++expected; ++processed; result = XenoValue::makeInt(0); return true;
     };
     test.functions.push_back(observe);
+    XenoNativeFunction ready;
+    ready.name = "ready";
+    ready.result_type = TYPE_INT;
+    ready.invoke = [](XenoNativeContext&, const std::vector<XenoValue>&, XenoValue& result, String&) {
+        handlers_ready = true;
+        result = XenoValue::makeInt(0);
+        return true;
+    };
+    test.functions.push_back(ready);
     bool ok = xeno.registerLibrary(test) && xeno.compile(R"(
         import events as e
         import probe
@@ -52,13 +62,16 @@ void setup() {
         endfunc
         endnamespace
         e.on(99, "soak.handle")
+        ready()
     )") && xeno.begin();
     Serial.println(ok ? "XENO_SOAK_READY" : "XENO_SOAK_FAIL start");
     if (!ok) ++failures;
 }
 void loop() {
     if (!failures && xeno.isRunning()) {
-        for (unsigned i = 0; i < 8; ++i) {
+        // Main code must subscribe before the first event is posted.
+        if (!handlers_ready) xeno.tick(256, 2000);
+        for (unsigned i = 0; handlers_ready && i < 8; ++i) {
             if (!pending) {
                 pending_sequence = expected;
                 if (!xeno.postEvent(99, pending_sequence)) { ++failures; break; }

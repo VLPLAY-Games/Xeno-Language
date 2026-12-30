@@ -1,0 +1,74 @@
+{
+  "board": "ESP32-C3 SuperMini",
+  "chip_revision": "0.4",
+  "flash_bytes": 4194304,
+  "cpu_mhz": 160,
+  "arduino_esp32": "3.3.7",
+  "fqbn": "esp32:esp32:esp32c3:CDCOnBoot=cdc",
+  "runtime_commit": "b580ebd74d78ede23a49e1ed8ff931b22fef9406",
+  "memory": {
+    "empty": {
+      "flash_used": 293184,
+      "binary_bytes": 293328,
+      "static_ram": 14344,
+      "free_heap": 291972,
+      "largest_block": 147444
+    },
+    "xeno_empty": {
+      "flash_used": 577490,
+      "binary_bytes": 577664,
+      "static_ram": 16528,
+      "free_heap_before_compile": 261328,
+      "free_heap": 249628,
+      "largest_block": 114676,
+      "vm_accounted": 9380
+    },
+    "added": {
+      "flash_used": 284306,
+      "static_ram": 2184,
+      "heap_consumed": 42344,
+      "static_plus_heap": 44528
+    }
+  },
+  "soak": {
+    "status": "passed",
+    "duration": 180.81323988400072,
+    "samples": 180,
+    "events": 65304,
+    "vm_bytes": 15846,
+    "free_heap": 243488
+  },
+  "soak_heap_after_30_seconds": {
+    "min": 243488,
+    "max": 243488
+  },
+  "initial_soak_attempt": {
+    "status": "failed",
+    "reason": "Harness posted before handler registration; event counter stalled. Fixed with an explicit script-ready handshake before posting; rerun passed."
+  },
+  "smoke": {
+    "functions_types_utf8_buffers_records": "passed",
+    "overflow_and_bounds_rejection": "passed",
+    "persistent_session": "passed",
+    "nvs_after_software_reset": "passed",
+    "light_sleep": "passed",
+    "deep_sleep_timer_wakeup_and_nvs_uint64": "passed",
+    "littlefs": "skipped: unformatted partition, no formatting performed"
+  },
+  "controller": {
+    "samples": 30,
+    "alarms": 2,
+    "runtime_error": false,
+    "vm_accounted_final": 73700,
+    "vm_accounted_peak": 78046,
+    "flash_used": 624840,
+    "static_ram": 16696
+  },
+  "limitations": [
+    "Not a 24-hour soak",
+    "No destructive filesystem formatting",
+    "No power-disconnection NVS test",
+    "No wired GPIO/ADC/PWM/UART/I2C/SPI fixture tests"
+  ],
+  "serial_repl": "passed"
+}

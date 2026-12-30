@@ -16,9 +16,9 @@ set result factorial(6)
 print $result
 ```
 
-Functions support forward calls, recursion, mutual recursion, nested calls and expression arguments. Each call owns its parameters, local assignments and operand-stack boundary. Reads fall back to globals; assignments inside a function are local. Function definitions are top-level. Global values must be initialized before a function reads them. `return` without an expression, and reaching `endfunc`, return integer zero. A call used as a statement discards its result.
+Functions support forward calls, recursion, mutual recursion, nested calls and expression arguments. Each call owns its parameters, local assignments and operand-stack boundary. Reads fall back to globals; assignments inside a function are local. Function definitions are top-level. Global values must be initialized before a function reads them. For untyped functions, `return` without an expression and reaching `endfunc` return integer zero. Typed results and `void` follow the [type-annotation rules](data-storage-cli.md). A call used as a statement discards its result.
 
-Arity is checked per call, including nested calls. Function parameters and user-function results have dynamic types, checked at runtime when used in numeric operations or native calls. Existing statically known assignment types are still checked by the compiler. Integer arithmetic reports overflow. Recursion depth is bounded by the configured stack size; instruction limits also apply.
+Arity is checked per call, including nested calls. Unannotated parameters/results are dynamically typed and checked at runtime; optional annotations add compile-time checks where types are known and runtime checks otherwise. Existing statically known assignment types are still checked by the compiler. Integer arithmetic reports overflow. Recursion depth is bounded by the configured stack size; instruction limits also apply.
 
 ## Standard modules
 
@@ -31,7 +31,7 @@ Modules must be imported. Their functions use the same call syntax as user funct
 | `import gpio` | `pinMode(pin,mode)`, `digitalRead(pin)`, `digitalWrite(pin,value)`, `analogRead(pin)`, `analogWrite(pin,value)` | `GPIO_INPUT`, `GPIO_OUTPUT`, `GPIO_INPUT_PULLUP`, `GPIO_INPUT_PULLDOWN`; only pins allowed by the host; analog write values 0–255 |
 | `import time` | `millis()`, `sleep(milliseconds)` | `sleep` accepts 0–60000 ms and suspends the VM cooperatively; `millis` returns the low 31 bits as a nonnegative integer, wrapping every 2^31 ms |
 
-Write functions and `sleep` return zero. `abs`, `max`, `min` preserve integers when all inputs are integers; `pow` with integer inputs requires an integer result within int32 range. Other math functions return float32. Domain errors, non-finite results and integer overflow stop execution. ESP32 pin capabilities and ADC/PWM configuration still depend on the firmware and chip.
+Write functions and `sleep` return zero. `abs`, `max`, `min` preserve integers when all inputs are integers; `pow` with integer inputs requires an integer result within int32 range. Other math functions return float32 for ordinary inputs. Wide types are supported with checked integer operations and double results where appropriate; transcendental functions require explicit conversion of wide integers to double. Domain errors, non-finite results and integer overflow stop execution. ESP32 pin capabilities and ADC/PWM configuration still depend on the firmware and chip.
 
 ```text
 import math
@@ -47,7 +47,7 @@ print $answer
 
 Call `xeno.setFileSystem(LittleFS)` (or another `fs::FS`) before compilation. `import lib/helpers` loads `/lib/helpers.xeno`. Nested relative imports resolve against the importing file's directory. Absolute paths, `.` and `..` are normalized; escaping the root is rejected. Repeated and cyclic imports compile each file once. Empty modules are allowed. Depth/count limits apply; already imported files do not consume additional slots.
 
-Bare registered module names take precedence: `import math` selects the native module. Use `import "/math.xeno"` to explicitly load the file. `data/math.xeno` is a compatibility wrapper around `import math`. Imports are resolved before function bodies are compiled. Imported functions currently share one namespace; conflicting names are errors.
+Bare registered module names take precedence: `import math` selects the native module. Use `import "/math.xeno"` to explicitly load the file. `data/math.xeno` is a compatibility wrapper around `import math`. Imports are resolved before function bodies are compiled. Unaliased imports share their enclosing namespace and conflicting names error. Use `import module as alias` to qualify imported names.
 
 ## Register a C++ library
 
@@ -83,4 +83,4 @@ Run `tests/host/run.sh` with a C++11 compiler. It builds the real compiler, VM a
 
 ## Cooperative runtime and ESP32 modules
 
-See [runtime, memory, namespaces, events and peripheral APIs](runtime-esp32.ru.md) for the next implementation stage. `&&`/`||` now short-circuit; `break`, `continue`, namespace blocks and `import ... as ...` are supported. Sleep and console input yield to `begin`/`tick`.
+See [runtime, memory, namespaces, events and peripheral APIs](runtime-esp32.md) for the current runtime contracts. See [data, storage and CLI/REPL](data-storage-cli.md) for extended types, buffers, records, files, NVS and sleep. `&&`/`||` now short-circuit; `break`, `continue`, namespace blocks and `import ... as ...` are supported. Sleep and console input yield to `begin`/`tick`.

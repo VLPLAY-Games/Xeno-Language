@@ -1,6 +1,8 @@
-Version 1.0.0: [extended data types, storage, sleep, CLI and Serial REPL](docs/data-storage-cli.ru.md).
+Arduino ZIP installation: [release packaging](docs/release-packaging.md). Measured RAM/flash overhead: [ESP32-C3 comparison](docs/memory-footprint-esp32c3.md). Larger application example: [telemetry controller](examples/telemetry_controller/telemetry_controller.ino).
 
-Cooperative runtime, memory budgets, events and ESP32 peripheral modules: [guide](docs/runtime-esp32.ru.md).
+Version 1.0.0: [extended data types, storage, sleep, CLI and Serial REPL](docs/data-storage-cli.md).
+
+Cooperative runtime, memory budgets, events and ESP32 peripheral modules: [guide](docs/runtime-esp32.md).
 
 Functions, imports and standard modules: [guide](docs/functions-and-libraries.md).
 
@@ -46,7 +48,7 @@ The figures below are historical measurements from the earlier runtime. Re-run t
 | Feature / Language            | **Xeno** 🧠       | **MicroPython** 🐍       | **Lua (NodeMCU)** 🌙    | **C++ (Native)** ⚙️     |
 |-------------------------------|:-----------------:|:------------------------:|:----------------------:|:-----------------------:|
 | Execution Speed (vs C++)      | ~26× slower       | ~18× slower *(approx.)*  | ~20× slower *(approx.)*| 🥇 Baseline             |
-| Memory Usage (RAM)            | Low (~20 KB)      | Medium (~30 KB)          | Medium (~25 KB)        | High control (manual)   |
+| Memory Usage (RAM)            | [43.48 KiB added RAM](docs/memory-footprint-esp32c3.md)      | Medium (~30 KB)          | Medium (~25 KB)        | High control (manual)   |
 | File-based Execution          | ✅ `.xeno` files   | ✅ `.py` files           | ✅ `.lua` files        | ⚠️ Compiled only        |
 | Hardware Access (GPIO, etc.)  | GPIO, UART, I²C, SPI, ADC, PWM | ✅ Rich | ✅ Rich | ✅ Full |
 | Ease of Embedding             | ⭐️⭐️⭐️⭐️⭐️        | ⭐️⭐️⭐️⭐️                 | ⭐️⭐️⭐️⭐️               | ⭐️⭐️                    |
@@ -65,8 +67,8 @@ The figures below are historical measurements from the earlier runtime. Re-run t
 
 ### Hardware
 - Any ESP32-class microcontroller (ESP32, ESP32-S2, etc.)  
-- Recommended free Flash: **≥ 60 KB**  
-- Recommended free RAM: **≥ 20 KB**
+- Measured additional flash for the default 1.0.0 library: **277.64 KiB**, plus application code; see the [ESP32-C3 measurement](docs/memory-footprint-esp32c3.md).
+- Measured additional idle RAM with an empty program: **43.48 KiB**, plus headroom for the compiler, script, heap peaks and peripherals.
 
 ### Software
 - ESP32 Arduino core: **3.2.0+**  
