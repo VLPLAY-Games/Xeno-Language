@@ -1,6 +1,6 @@
 # ESP32-C3 SuperMini physical validation
 
-These are actual tests on the connected board, supplementing the original [1.0.0 host/cross-build report](validation-1.0.0.md). Board identification: ESP32-C3 QFN32 revision 0.4, 160 MHz, embedded 4 MB XMC flash, 40 MHz crystal, USB Serial/JTAG. Arduino-ESP32 3.3.7; esp32:esp32:esp32c3:CDCOnBoot=cdc with otherwise default options. Uploaded flash data was checksum-verified by esptool 5.1.0.
+These physical tests used the 1.0.0 runtime/compiler while preparing this release. Version 1.0.1 includes their records and the corrected test harness; they are not a new physical run with 1.0.1 metadata. They supplement the original [1.0.0 host/cross-build report](validation-1.0.0.md). Board identification: ESP32-C3 QFN32 revision 0.4, 160 MHz, embedded 4 MB XMC flash, 40 MHz crystal, USB Serial/JTAG. Arduino-ESP32 3.3.7; esp32:esp32:esp32c3:CDCOnBoot=cdc with otherwise default options. Uploaded flash data was checksum-verified by esptool 5.1.0.
 
 ## Functional smoke test
 

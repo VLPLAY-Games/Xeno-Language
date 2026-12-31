@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 — 2026-12-31
+
+- Fix board_soak startup ordering: wait for script handler registration before posting events.
+- Publish all guides in English and update their links.
+- Add physical ESP32-C3 SuperMini validation, measured empty-firmware versus empty-program memory overhead and reproducible hardware probes.
+- Add the larger telemetry-controller example, verified on the board and host.
+- Add reproducible Arduino Library ZIP packaging matching the layout used in 0.1.4.
+- Update library/API/CLI version metadata to 1.0.1; retain the already published 1.0.0 release and tag.
+- No compiler/runtime behavior changes relative to 1.0.0. Historical physical measurements are labelled with their original tested version.
+
 ## 1.0.0 — 2026-12-18
 
 - Add int64/uint64/double literals, checked arithmetic/conversions, null, void results and function/variable type annotations.

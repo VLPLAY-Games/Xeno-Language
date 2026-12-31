@@ -2,7 +2,7 @@
 
 Measured on the connected ESP32-C3 SuperMini: ESP32-C3 QFN32 revision 0.4, 160 MHz, 4 MB embedded XMC flash, USB Serial/JTAG. Arduino-ESP32 3.3.7; board configuration esp32:esp32:esp32c3:CDCOnBoot=cdc, otherwise default options. Both variants use the same Serial/heap instrumentation and core settings, with no Wi-Fi, application peripherals or filesystem mounted.
 
-The library sources are the 1.0.0 runtime/compiler. The only difference between sketches is XENO_MEMORY_WITH_LANGUAGE: 0 omits the library; 1 constructs a global XenoLanguage, runs `compile_and_run("")`, then collects garbage. All standard native libraries remain registered as in a normal default instance.
+The measurements below used the 1.0.0 runtime/compiler. Version 1.0.1 retains that runtime behavior and adds version metadata, documentation, examples and a corrected soak harness; these numbers remain recorded as 1.0.0 measurements rather than a new physical 1.0.1 run. The only difference between sketches is XENO_MEMORY_WITH_LANGUAGE: 0 omits the library; 1 constructs a global XenoLanguage, runs `compile_and_run("")`, then collects garbage. All standard native libraries remain registered as in a normal default instance.
 
 | Metric | Empty firmware | Xeno + empty program | Added by Xeno |
 | --- | ---: | ---: | ---: |

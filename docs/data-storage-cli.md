@@ -1,4 +1,4 @@
-# Data, storage and CLI/REPL — 1.0.0
+# Data, storage and CLI/REPL — 1.0.1
 
 ## Numbers and types
 

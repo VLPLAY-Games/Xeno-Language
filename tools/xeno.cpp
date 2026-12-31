@@ -25,7 +25,7 @@ int depth(const std::string& line) {
     return 0;
 }
 void usage() {
-    std::cout<<"Xeno 1.0.0\nUsage: xeno [--root DIR] [--allow-write] run|check|disasm FILE\n"
+    std::cout<<"Xeno 1.0.1\nUsage: xeno [--root DIR] [--allow-write] run|check|disasm FILE\n"
              <<"       xeno [--root DIR] [--allow-write] repl\n"
              <<"REPL: .help .quit .reset .globals .gc .load FILE; '= expression' prints a value.\n";
 }
@@ -35,7 +35,7 @@ int main(int argc,char** argv) {
     for(int i=1;i<argc;++i) {
         std::string arg=argv[i];
         if(arg=="--help" || arg=="-h") { usage(); return 0; }
-        if(arg=="--version") { std::cout<<"1.0.0\n"; return 0; }
+        if(arg=="--version") { std::cout<<"1.0.1\n"; return 0; }
         if(arg=="--allow-write") { writable=true; continue; }
         if(arg=="--root" && i+1<argc) { root=argv[++i]; continue; }
         if(command.empty()) command=arg; else if(filename.empty()) filename=arg; else { usage(); return 2; }

@@ -1,6 +1,8 @@
+Release 1.0.1 checks: [validation](docs/validation-1.0.1.md). All detailed guides are available in English.
+
 Arduino ZIP installation: [release packaging](docs/release-packaging.md). Measured RAM/flash overhead: [ESP32-C3 comparison](docs/memory-footprint-esp32c3.md). Larger application example: [telemetry controller](examples/telemetry_controller/telemetry_controller.ino).
 
-Version 1.0.0: [extended data types, storage, sleep, CLI and Serial REPL](docs/data-storage-cli.md).
+Version 1.0.1: [extended data types, storage, sleep, CLI and Serial REPL](docs/data-storage-cli.md).
 
 Cooperative runtime, memory budgets, events and ESP32 peripheral modules: [guide](docs/runtime-esp32.md).
 
@@ -9,7 +11,7 @@ Functions, imports and standard modules: [guide](docs/functions-and-libraries.md
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 
-[![Version](https://img.shields.io/badge/Version-1.0.0-lightgrey.svg)](#)
+[![Version](https://img.shields.io/badge/Version-1.0.1-lightgrey.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-orange.svg)](#)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -41,7 +43,7 @@ Implemented as: **compiler → bytecode → VM** with built-in commands for numb
 ⚡️ **Performance**
 - Benchmarks show Xeno is roughly **~26× slower than equivalent native C++**, depending on workload (see `benchmark.ino`).  
 - Compared to other interpreted MCU languages (MicroPython, Lua), Xeno's performance is in the same ballpark — exact differences depend heavily on the type of code and usage patterns. Use `benchmark.ino` for workload-specific comparisons.
-The figures below are historical measurements from the earlier runtime. Re-run the benchmark on your board for version 1.0.0; memory accounting, GC and cooperative scheduling add work.
+The figures below are historical measurements from the earlier runtime. Re-run the benchmark on your board for version 1.0.1; memory accounting, GC and cooperative scheduling add work.
 
 ### ⚔️ Language Performance Comparison
 
@@ -59,7 +61,7 @@ The figures below are historical measurements from the earlier runtime. Re-run t
 > ⚡ **Notes:**  
 > - Speed ratios for **Xeno** were measured on **ESP32-C3 @160 MHz**. Values for MicroPython and Lua are approximate comparisons against C++ and will vary by workload and firmware. See `benchmark.ino` for full details.  
 > - **Xeno advantage:** Unlike MicroPython or Lua on many ESP32 workflows, **Xeno can be embedded directly inside an existing C++ firmware** — no separate interpreter firmware required.  
-> - **GPIO and peripherals:** Version 1.0.0 provides GPIO, UART, I²C, SPI, ADC and PWM modules; see the runtime guide for pin permissions and limits.
+> - **GPIO and peripherals:** Version 1.0.1 provides GPIO, UART, I²C, SPI, ADC and PWM modules; see the runtime guide for pin permissions and limits.
 
 ---
 
