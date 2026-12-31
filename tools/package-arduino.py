@@ -33,7 +33,7 @@ def package(ref, output):
         mode, kind, oid = metadata.decode().split()
         path = name.decode()
         parts = PurePosixPath(path).parts
-        if parts[0] not in {"src", "examples", "docs", "data"} and path not in root_files:
+        if parts[0] not in {"src", "examples", "extras", "docs", "data"} and path not in root_files:
             continue
         if mode != "100644" and mode != "100755":
             raise ValueError("Only regular library files are allowed: " + path)
@@ -51,7 +51,9 @@ def package(ref, output):
         assert archive.testzip() is None
         names = set(archive.namelist())
         required = {"library.properties", "src/XenoLanguage.h", "src/XenoRepl.h",
-                    "LICENSE", "examples/serial_repl/serial_repl.ino"}
+                    "LICENSE", "examples/serial_repl/serial_repl.ino",
+                    "extras/hardware/memory_baseline/memory_baseline.ino",
+                    "extras/hardware/release_smoke/release_smoke.ino"}
         if not all("Xeno-Language/" + path in names for path in required):
             raise ValueError("Incomplete Arduino library")
     print(f"{output}: {len(selected)} files; version {version}; source {revision}")

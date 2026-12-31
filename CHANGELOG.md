@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-12-31
+
+- Fix Arduino Lint LD003 by moving the hardware probe sketches from tests/hardware to extras/hardware; update their documentation paths.
+- Include the relocated hardware probes in the Arduino Library ZIP.
+- Update library, API and CLI version metadata to 1.0.2. Compiler/runtime behavior is unchanged.
+
 ## 1.0.1 — 2026-12-31
 
 - Fix board_soak startup ordering: wait for script handler registration before posting events.

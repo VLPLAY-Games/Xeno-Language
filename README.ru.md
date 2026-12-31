@@ -1,6 +1,6 @@
-Данные, файлы/NVS, режимы сна и CLI/Serial REPL: [руководство 1.0.1](docs/data-storage-cli.md).
+Данные, файлы/NVS, режимы сна и CLI/Serial REPL: [руководство 1.0.2](docs/data-storage-cli.md).
 
-Числа производительности ниже относятся к прежней версии VM. Для 1.0.1 нужны повторные замеры на плате: учёт памяти, GC и кооперативный планировщик добавляют работу.
+Числа производительности ниже относятся к прежней версии VM. Для 1.0.2 нужны повторные замеры на плате: учёт памяти, GC и кооперативный планировщик добавляют работу.
 
 Исполнение порциями, память, события, периферия и стенд: [руководство](docs/runtime-esp32.md).
 
@@ -9,7 +9,7 @@
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 
-[![Version](https://img.shields.io/badge/Version-1.0.1-lightgrey.svg)](#)
+[![Version](https://img.shields.io/badge/Version-1.0.2-lightgrey.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-orange.svg)](#)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -57,7 +57,7 @@
 > ⚡ **Примечания:**  
 > - Соотношения скорости для **Xeno** измерялись на **ESP32-C3 @160 MHz**. Значения для MicroPython и Lua приведены приблизительно и будут меняться в зависимости от нагрузки. См. `benchmark.ino` для деталей.  
 > - **Преимущество Xeno:** в отличие от MicroPython или Lua в большинстве ESP32 рабочих процессов, **Xeno можно встроить прямо в существующую C++-прошивку** — отдельная прошивка интерпретатора не требуется.  
-> - **GPIO и периферия:** версия 1.0.1 включает GPIO, UART, I²C, SPI, ADC и PWM. Разрешения пинов и ограничения описаны в руководстве исполнения.
+> - **GPIO и периферия:** версия 1.0.2 включает GPIO, UART, I²C, SPI, ADC и PWM. Разрешения пинов и ограничения описаны в руководстве исполнения.
 
 ---
 

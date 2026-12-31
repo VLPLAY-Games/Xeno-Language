@@ -33,7 +33,7 @@
 
 class XenoLanguage {
  private:
-    static constexpr const char* xeno_language_version = "v1.0.1";
+    static constexpr const char* xeno_language_version = "v1.0.2";
     static constexpr const char* xeno_language_date = "31.12.2026";
     static constexpr const char* xeno_language_name = "Xeno Language";
 

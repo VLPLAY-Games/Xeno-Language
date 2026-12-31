@@ -1,9 +1,9 @@
-性能の数値は旧ランタイムの測定値です。1.0.1 はメモリ管理と GC を含むため、対象ボードで再測定してください。
+性能の数値は旧ランタイムの測定値です。1.0.2 はメモリ管理と GC を含むため、対象ボードで再測定してください。
 
 [![Active](https://img.shields.io/badge/Project-Active-brightgreen.svg)](#)
 [![Last Commit](https://img.shields.io/github/last-commit/VLPLAY-Games/Xeno-Language)](#)
 
-[![Version](https://img.shields.io/badge/Version-1.0.1-lightgrey.svg)](#)
+[![Version](https://img.shields.io/badge/Version-1.0.2-lightgrey.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-orange.svg)](#)
 [![Language](https://img.shields.io/badge/Language-C%2B%2B-brightgreen.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -51,7 +51,7 @@
 > ⚡ **注記:**  
 > - **Xeno** の速度比は **ESP32-C3 @160 MHz** で計測されたものです。MicroPythonやLuaの値は概算で、ワークロードにより変動します。詳細は `benchmark.ino` を参照してください。  
 > - **Xenoの利点:** 多くのESP32ワークフローでのMicroPythonやLuaと異なり、**Xenoは既存のC++ファームウェアに直接組み込めます** — 別のインタプリタ用ファームウェアは不要です。  
-> - **GPIO:** 1.0.1 は GPIO, UART, I²C, SPI, ADC, PWM のモジュールを提供します。詳細は [実行ガイド](docs/runtime-esp32.md) を参照してください。
+> - **GPIO:** 1.0.2 は GPIO, UART, I²C, SPI, ADC, PWM のモジュールを提供します。詳細は [実行ガイド](docs/runtime-esp32.md) を参照してください。
 
 ---
 

@@ -9,7 +9,7 @@ BINARY = Path(__file__).resolve().parents[1] / "build/xeno"
 
 class CLITests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(self.command("--version").stdout.strip(), "1.0.1")
+        self.assertEqual(self.command("--version").stdout.strip(), "1.0.2")
 
     def command(self, *args, source=""):
         return subprocess.run([str(BINARY), *args], input=source, text=True, capture_output=True, timeout=15)

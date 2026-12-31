@@ -1,6 +1,6 @@
 # Remaining work for an ESP32 language
 
-The current version is 1.0.1. Source is compiled into VM bytecode, not native ESP32 machine code.
+The current version is 1.0.2. Source is compiled into VM bytecode, not native ESP32 machine code.
 
 Implemented features include functions/recursion, modules, a cooperative runtime, GC, namespaces, short-circuit logic, loops, peripheral libraries, events/FreeRTOS integration, filesystem access, NVS and sleep modes. The language also provides int64/uint64/double, null/void, type annotations, buffers, dynamic/typed records, UTF-8 operations, a host CLI and Serial REPL.
 
