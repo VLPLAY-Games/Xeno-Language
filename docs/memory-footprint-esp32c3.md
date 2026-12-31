@@ -20,16 +20,16 @@ Flash figures describe used application storage, not the entire 4 MB chip or the
 
 ## Reproduce
 
-The probe is [memory_baseline.ino](https://github.com/VLPLAY-Games/Xeno-Language/blob/main/tests/hardware/memory_baseline/memory_baseline.ino). Build it twice, retaining separate build directories:
+The probe is [memory_baseline.ino](https://github.com/VLPLAY-Games/Xeno-Language/blob/main/extras/hardware/memory_baseline/memory_baseline.ino). Build it twice, retaining separate build directories:
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc \
   --build-property compiler.cpp.extra_flags=-DXENO_MEMORY_WITH_LANGUAGE=0 \
-  --build-path /tmp/xeno-empty tests/hardware/memory_baseline
+  --build-path /tmp/xeno-empty extras/hardware/memory_baseline
 arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc \
   --library "$PWD" \
   --build-property compiler.cpp.extra_flags=-DXENO_MEMORY_WITH_LANGUAGE=1 \
-  --build-path /tmp/xeno-language tests/hardware/memory_baseline
+  --build-path /tmp/xeno-language extras/hardware/memory_baseline
 ```
 
 Upload each variant separately using its input directory and read XENO_MEMORY output at 115200 baud. Flashing replaces the current application. Avoid erase-flash: the test does not require destroying unrelated NVS/filesystem data. Compare stable idle samples after the same boot delay. XENO_EMPTY ok=1 confirms that the empty program actually compiled and executed.

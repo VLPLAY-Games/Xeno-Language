@@ -4,7 +4,7 @@ These physical tests used the 1.0.0 runtime/compiler while preparing this releas
 
 ## Functional smoke test
 
-The reproducible sketch is tests/hardware/release_smoke/release_smoke.ino in the Git repository. It uses dedicated xeno-hil and xeno-hil-stage NVS namespaces and no external wiring. It checks:
+The reproducible sketch is extras/hardware/release_smoke/release_smoke.ino in the Git repository. It uses dedicated xeno-hil and xeno-hil-stage NVS namespaces and no external wiring. It checks:
 
 - Recursive factorial, forward/mutual recursion and short-circuit logic without evaluating division by zero.
 - Math imports, exact uint64 maximum/int64 minimum buffer round-trips, typed records and UTF-8 code-point operations.
